@@ -6,6 +6,32 @@ Buzz Vault is a desktop plugin for [Buzz](https://github.com/block/buzz) (Block�
 
 ---
 
+## Filecoin Vault: what this build does
+
+The plugin that builds from this branch is **Filecoin Vault**. It keeps no keys and talks to no storage provider itself: it hands one archive file to the `filecoin-pin` CLI, which encrypts and uploads it under your own saved login.
+
+1. Open a channel, press **Vault** in its header, then **Archive**.
+2. The plugin checks `filecoin-pin` is installed and logged in, exports the channel's signed messages and attachments into one CAR file, and runs `filecoin-pin add --encrypt` on it.
+3. It posts a receipt in the channel: root CID, piece CID, data set IDs, providers and the archive's SHA-256.
+4. To restore, paste a receipt into the panel and press **Restore**. It runs `filecoin-pin get`, saves the decrypted archive under `~/filecoin-vault-restores` and checks its SHA-256 against the receipt.
+
+Requirements: Buzz 1.0 or later, and `filecoin-pin` 2.4 or later on your PATH, logged in with `filecoin-pin login --scopes createDataSet,addPieces,encrypt`.
+
+Limits: Buzz lets a plugin save at most 16 MiB per file, so a channel whose archive or any one attachment is larger cannot be archived yet. The plugin stops and says so before uploading. It also stops if an attachment cannot be read, instead of leaving it out.
+
+| Build | Command | Output | Stores on |
+| --- | --- | --- | --- |
+| Release | `pnpm build` | `dist/` | Filecoin mainnet only |
+| Development | `pnpm build:dev` | `dist-dev/` | Calibration testnet only |
+
+The network is fixed when the plugin is built; nothing in the plugin can change it afterwards. To load a build, open Buzz **Settings → Plugins → Manage plugins → Load from folder** and choose `dist` or `dist-dev`.
+
+`node tools/calibration-run.mjs <scratch-dir>` drives the development build outside Buzz, with a fake host and channel and the real `filecoin-pin`, through one Archive and Restore on Calibration.
+
+The sections below describe the November prototype. Its Turn Seal, agent tools, settings card and in-plugin upload are not part of this build; their source is still in `src/` and still tested.
+
+---
+
 ## The Problem: Ephemeral Chat and Vendor Lock-in
 
 Whether running on centralized platforms (Slack, Discord) or federated protocols (Nostr relays), team and community communication faces fundamental data persistence risks:
