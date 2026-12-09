@@ -178,7 +178,7 @@ buzzodz plugin install dist
 buzzodz plugin list
 ```
 
-Verify that `sgtpooki.buzz-vault` is listed as `enabled (external)`.
+Verify that `sgtpooki.filecoin-vault` is listed as `enabled (external)`.
 
 ### 3. Connect to Filecoin Calibration
 

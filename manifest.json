@@ -1,5 +1,5 @@
 {
-  "id": "sgtpooki.buzz-vault",
+  "id": "sgtpooki.filecoin-vault",
   "name": "Filecoin Vault",
   "apiVersion": 1,
   "description": "Archive a channel, encrypted, to Filecoin with your own filecoin-pin login, and restore it from its receipt.",
