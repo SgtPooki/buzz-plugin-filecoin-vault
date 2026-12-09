@@ -10,6 +10,7 @@ export interface ArchiveChannelOptions {
   host: Host;
   session: ArchiveSession;
   channelId: string;
+  encrypt?: boolean;
   log?: Log;
   fetchBytes?: (url: string) => Promise<Uint8Array>;
 }
@@ -60,5 +61,5 @@ export async function archiveChannel(options: ArchiveChannelOptions): Promise<{ 
 
   const { carBytes, coverage } = await exportChannel({ channelId, events, attachments });
   log?.(`Archive is ${mib(carBytes.length)}: ${coverage.eventCount} messages, ${coverage.attachmentCount} attachments.\n\n`);
-  return { stored: await storeArchive(host, carBytes, log), coverage };
+  return { stored: await storeArchive(host, carBytes, { encrypt: options.encrypt, log }), coverage };
 }

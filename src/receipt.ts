@@ -10,6 +10,7 @@ export interface ReceiptUpload {
   dataSetId?: string;
   sha256?: string;
   network?: string;
+  encrypted?: boolean;
   txHash?: string;
   retrievalUrls?: string[];
   proofStatus?: string;
@@ -36,6 +37,7 @@ export function formatReceiptMessage(options: PostReceiptOptions): string {
     `• **Root CID:** \`${upload.rootCid ?? rootCid}\``,
     `• **Piece CID:** \`${upload.pieceCid}\``,
     upload.network ? `• **Network:** ${upload.network}` : '',
+    upload.encrypted === undefined ? '' : `• **Access:** ${upload.encrypted ? 'encrypted' : 'public'}`,
     dataSetIds.length > 0 ? `• **Data Set IDs:** ${dataSetIds.join(', ')}` : '',
     upload.txHash ? `• **Transaction Hash:** \`${upload.txHash}\`` : '',
     `• **Coverage:** ${coverage.eventCount} messages (${day(coverage.oldestCreatedAt, 'start')} to ${day(coverage.newestCreatedAt, 'now')}), ${coverage.attachmentCount} attachments`,
@@ -44,7 +46,9 @@ export function formatReceiptMessage(options: PostReceiptOptions): string {
     upload.retrievalUrls && upload.retrievalUrls[0] ? `• **Retrieval:** ${upload.retrievalUrls[0]}` : '',
     upload.sha256 ? `• **Archive SHA-256:** \`${upload.sha256}\`` : '',
     '',
-    '_Encrypted by filecoin-pin under the Filecoin account of the person who archived it. That account can restore it from the Filecoin Vault panel._',
+    upload.encrypted === false
+      ? '_Not encrypted. Anyone with this receipt can read it._'
+      : '_Encrypted by filecoin-pin under the Filecoin account of the person who archived it. That account can restore it from the Filecoin Vault panel._',
   ]
     .filter(Boolean)
     .join('\n');

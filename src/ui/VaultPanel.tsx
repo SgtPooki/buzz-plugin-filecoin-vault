@@ -31,6 +31,7 @@ export function createVaultPanelComponent(ctx: Context) {
     const [busy, setBusy] = React.useState(false);
     const [output, setOutput] = React.useState('');
     const [receipt, setReceipt] = React.useState('');
+    const [encrypt, setEncrypt] = React.useState(true);
     const log = (text: string) => setOutput((prev) => prev + text);
 
     const guard = (action: () => Promise<void>) => async () => {
@@ -49,7 +50,7 @@ export function createVaultPanelComponent(ctx: Context) {
       const session = ctx.relay?.snapshot?.()?.session as ArchiveSession | undefined;
       if (!channelContext || !session) throw new Error('Open Filecoin Vault from a channel to archive it.');
       const { channelId } = channelContext;
-      const { stored, coverage } = await archiveChannel({ host: ctx.host, session, channelId, log });
+      const { stored, coverage } = await archiveChannel({ host: ctx.host, session, channelId, encrypt, log });
       const options = { channelId, coverage, upload: stored };
       setReceipt(formatReceiptMessage(options));
       try {
@@ -70,9 +71,17 @@ export function createVaultPanelComponent(ctx: Context) {
     return (
       <section style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)', padding: 'var(--space-panel-inset)' }}>
         <p>
-          Saves this channel's messages and attachments as one encrypted archive on Filecoin {NETWORK}, paid for and
-          readable by your own filecoin-pin login, and posts a receipt here.
+          Saves this channel's messages and attachments as one archive on Filecoin {NETWORK}, paid for by your own
+          filecoin-pin login, and posts a receipt here.
         </p>
+        <label>
+          <input type="radio" name="vault-access" checked={encrypt} disabled={busy} onChange={() => setEncrypt(true)} />{' '}
+          Encrypted: only your filecoin-pin login can restore it
+        </label>
+        <label>
+          <input type="radio" name="vault-access" checked={!encrypt} disabled={busy} onChange={() => setEncrypt(false)} />{' '}
+          Public: anyone with the receipt can read it, with no login. This cannot be undone.
+        </label>
         <button type="button" disabled={busy || !channelContext} onClick={archive}>
           Archive{channelContext ? ` #${channelContext.channelName}` : ''}
         </button>

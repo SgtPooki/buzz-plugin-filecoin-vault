@@ -97,8 +97,16 @@ describe('storeArchive', () => {
       ...parseAddOutput(ADD_OUTPUT),
       sha256: await sha256Hex(bytes),
       network: 'mainnet',
+      encrypted: true,
     });
     expect(host.deleteManagedFile).toHaveBeenCalledWith('/managed/archive-1.car');
+  });
+
+  it('uploads without --encrypt for a public archive and says so in the result', async () => {
+    const host = fakeHost(() => ({ code: 0, out: ADD_OUTPUT }));
+    const stored = await storeArchive(host, new Uint8Array(4), { encrypt: false });
+    expect(host.spawn.mock.calls[0][1].args).toEqual(['add', '/managed/archive-1.car', '--network', 'mainnet', '--no-update-check']);
+    expect(stored.encrypted).toBe(false);
   });
 
   it('fails with the end of the CLI output when the upload exits non-zero', async () => {

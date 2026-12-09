@@ -107,6 +107,17 @@ describe('receipt module', () => {
     expect(message).toContain('Provider 9');
   });
 
+  it('says who can read the archive: only the archiver when encrypted, anyone when public', () => {
+    const options = { channelId: 'ch_test_123', coverage: mockCoverage };
+    const encrypted = formatReceiptMessage({ ...options, upload: { ...stored, encrypted: true } });
+    expect(encrypted).toContain('**Access:** encrypted');
+    expect(encrypted).toContain('Encrypted by filecoin-pin');
+    const open = formatReceiptMessage({ ...options, upload: { ...stored, encrypted: false } });
+    expect(open).toContain('**Access:** public');
+    expect(open).toContain('Anyone with this receipt can read it');
+    expect(open).not.toContain('Encrypted by');
+  });
+
   it('parses a receipt back, as markdown or as text copied from the chat', () => {
     const message = formatReceiptMessage({ channelId: 'ch_test_123', coverage: mockCoverage, upload: stored });
     const want = { rootCid: stored.rootCid, sha256: stored.sha256, network: 'mainnet' };

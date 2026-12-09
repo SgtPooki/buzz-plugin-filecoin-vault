@@ -15,6 +15,7 @@ export interface StoredArchive {
   dataSetIds: string[];
   sha256: string;
   network: string;
+  encrypted: boolean;
 }
 
 export type Log = (text: string) => void;
@@ -86,8 +87,12 @@ export function parseAddOutput(out: string): Pick<StoredArchive, 'rootCid' | 'pi
   };
 }
 
-// Hands the archive to filecoin-pin, which encrypts and uploads it under the person's own login
-export async function storeArchive(host: Host, bytes: Uint8Array, log?: Log): Promise<StoredArchive> {
+// Hands the archive to filecoin-pin, which uploads it under the person's own login, encrypted unless told otherwise
+export async function storeArchive(
+  host: Host,
+  bytes: Uint8Array,
+  { encrypt = true, log }: { encrypt?: boolean; log?: Log } = {}
+): Promise<StoredArchive> {
   if (bytes.length > MAX_SAVE_BYTES) {
     throw new Error(
       `The archive is ${mib(bytes.length)}. Buzz lets a plugin save at most 16 MiB, so this version cannot archive this channel. Nothing was uploaded.`
@@ -96,9 +101,9 @@ export async function storeArchive(host: Host, bytes: Uint8Array, log?: Log): Pr
   const sha256 = await sha256Hex(bytes);
   const saved = await host.saveBytes!(bytes, { sha256 });
   try {
-    const { code, out } = await run(host, ['add', saved.path, ...networkArgs, '--encrypt'], log);
+    const { code, out } = await run(host, ['add', saved.path, ...networkArgs, ...(encrypt ? ['--encrypt'] : [])], log);
     if (code !== 0) throw new Error(`filecoin-pin could not upload the archive:\n${tail(out)}`);
-    return { ...parseAddOutput(out), sha256, network: NETWORK };
+    return { ...parseAddOutput(out), sha256, network: NETWORK, encrypted: encrypt };
   } finally {
     // Frees the shared 64 MiB quota; the host may refuse while other reads are active
     await host.deleteManagedFile?.(saved.path).catch(() => {});
