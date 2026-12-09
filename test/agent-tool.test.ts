@@ -78,7 +78,7 @@ describe('vault_archive agent tool', () => {
     expect(mockClient.media).toHaveBeenCalledWith('https://example.com/blob.png');
     expect(mockClient.read).toHaveBeenCalledWith('/tmp/blob.png');
     expect(publishedEvents).toHaveLength(1);
-    expect(publishedEvents[0].content).toContain('Buzz Vault: Channel Archive Saved to Filecoin');
+    expect(publishedEvents[0].content).toContain('Filecoin Vault: channel archive saved to Filecoin');
     expect(publishedEvents[0].content).toContain('baga6ea4seaqrealtestpiececid');
     expect(reply).toContain('Channel ch-test successfully archived');
   });

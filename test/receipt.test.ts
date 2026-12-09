@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { formatReceiptMessage, postReceipt } from '../src/receipt.js';
+import { formatReceiptMessage, parseReceiptMessage, postReceipt } from '../src/receipt.js';
 import type { RealUploadResult } from '../src/upload.js';
 
 describe('receipt module', () => {
@@ -88,5 +88,33 @@ describe('receipt module', () => {
 
     expect(res).toBe('event_id_receipt');
     expect(sendFn).toHaveBeenCalledWith('ch_test_123', expect.stringContaining('baga6ea4seaqtestpiececid123'));
+  });
+
+  const stored = {
+    rootCid: 'bafkreiggwcsbkgbjjdwqcymrlojgzh25i72heejrqdpzi3k5hcjgpxumbu',
+    pieceCid: 'bafkzcibdtmbqkx5p6yxml4qpohhfrgigipakji37etcgd2hpuro7g4zatyjrdub2',
+    providers: ['9', '2'],
+    dataSetIds: ['49615', '49616'],
+    sha256: '7665fa06c936009d742b151583b2bf0f041f5f7464e91958e0889f16086900c3',
+    network: 'mainnet',
+  };
+
+  it('lists every data set id, the network and the archive hash', () => {
+    const message = formatReceiptMessage({ channelId: 'ch_test_123', coverage: mockCoverage, upload: stored });
+    expect(message).toContain('**Data Set IDs:** 49615, 49616');
+    expect(message).toContain('**Network:** mainnet');
+    expect(message).toContain(stored.sha256);
+    expect(message).toContain('Provider 9');
+  });
+
+  it('parses a receipt back, as markdown or as text copied from the chat', () => {
+    const message = formatReceiptMessage({ channelId: 'ch_test_123', coverage: mockCoverage, upload: stored });
+    const want = { rootCid: stored.rootCid, sha256: stored.sha256, network: 'mainnet' };
+    expect(parseReceiptMessage(message)).toEqual(want);
+    expect(parseReceiptMessage(message.replace(/[*`]/g, ''))).toEqual(want);
+  });
+
+  it('rejects text that is not a receipt', () => {
+    expect(() => parseReceiptMessage('hello')).toThrow(/not a Filecoin Vault receipt/);
   });
 });
