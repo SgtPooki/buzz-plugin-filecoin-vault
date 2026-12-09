@@ -1,0 +1,71 @@
+Filecoin Pin Add
+
+✓ File validated (43.0 B)
+
+✓ Connected to Filecoin - Calibration testnet
+
+✓ Group key Grant opened
+
+✓ Reusing existing data sets 49615, 49616 (4 matched, picked the oldest ones with pieces)
+
+✓ Account can pay for this upload
+
+✓ File encrypted
+
+✓ Encrypted envelope packed with root CID: bafkreiggwcsbkgbjjdwqcymrlojgzh25i72heejrqdpzi3k5hcjgpxumbu
+
+✓ Packed IPFS content ready (605.0 B)
+
+✓ Account can pay for this upload
+
+✓ [Primary] Stored on provider 9
+
+✓ [Secondary] Stored on provider 2
+
+✓ [Primary] Piece added to Data Set (unconfirmed on-chain)
+
+  Tx: https://calibration.filfox.info/en/message/0x177381ab796965c12c8465a22c0842e5977cd63922668c973f6a6e804a56e80b
+✓ [Secondary] Piece added to Data Set (unconfirmed on-chain)
+
+  Tx: https://calibration.filfox.info/en/message/0x86a191bfb9318b1b7e4a85f158ec4800e148d89c2aad75530e531712fd507531
+✓ [2/2] Advertisement confirmed indexed on https://calib2.ezpdpz.net
+
+✓ [1/2] Advertisement confirmed indexed on https://calib.ezpdpz.net
+
+✓ Advertisement confirmed indexed on all 2 providers
+
+✓ IPNI provider records found. IPFS retrieval possible.
+
+IPFS Retrieval URLs
+  View in a browser: https://inbrowser.link/ipfs/bafkreiggwcsbkgbjjdwqcymrlojgzh25i72heejrqdpzi3k5hcjgpxumbu
+
+✓ [Primary] Piece added to Data Set (confirmed on-chain)
+
+✓ [Secondary] Piece added to Data Set (confirmed on-chain)
+
+━━━ Add Complete ━━━
+
+Network: Filecoin - Calibration testnet
+
+Add Details
+  File: encrypted.fee (the real name stays inside the ciphertext)
+  Size: 605.0 B
+  Root CID: bafkreiggwcsbkgbjjdwqcymrlojgzh25i72heejrqdpzi3k5hcjgpxumbu
+
+Filecoin Storage
+  Piece CID: bafkzcibdtmbqkx5p6yxml4qpohhfrgigipakji37etcgd2hpuro7g4zatyjrdub2
+  Piece Size: 605.0 B
+  Explorer: https://pdp.filecoin.cloud/calibration/piece/bafkzcibdtmbqkx5p6yxml4qpohhfrgigipakji37etcgd2hpuro7g4zatyjrdub2
+
+Copies
+  [Primary] Provider 9
+    Data Set ID: 49615
+    Piece ID: 7
+    Retrieval URL: https://calib.ezpdpz.net/piece/bafkzcibdtmbqkx5p6yxml4qpohhfrgigipakji37etcgd2hpuro7g4zatyjrdub2
+  [Secondary] Provider 2
+    Data Set ID: 49616
+    Piece ID: 7
+    Retrieval URL: https://calib2.ezpdpz.net/piece/bafkzcibdtmbqkx5p6yxml4qpohhfrgigipakji37etcgd2hpuro7g4zatyjrdub2
+
+Content is encrypted: readable with the owner wallet, a session key holding its group key Grant (via `filecoin-pin login`), or any holder of a Share Link and associated Access Key.
+Add completed successfully
