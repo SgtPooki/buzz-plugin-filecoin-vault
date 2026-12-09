@@ -67,6 +67,13 @@ describe('preflight', () => {
     await expect(preflight(host)).rejects.toThrow(/filecoin-pin login --scopes createDataSet,addPieces,encrypt/);
   });
 
+  it('stops when the saved login is for another network, though the status command exits 0', async () => {
+    // Warning text as filecoin-pin 2.4.0 prints it
+    const out = '⚠ The saved login is for othernet, but this command runs on mainnet. Pass --network othernet, or run `filecoin-pin login --network mainnet`.\nStatus check complete';
+    const host = fakeHost(() => ({ code: 0, out }));
+    await expect(preflight(host)).rejects.toThrow(/login is for othernet.*stores on mainnet.*filecoin-pin login --fresh --network mainnet --scopes createDataSet,addPieces,encrypt/s);
+  });
+
   it('says to update Buzz when the host lacks saveBytes or spawn', async () => {
     await expect(preflight({} as any)).rejects.toThrow(/Update Buzz/);
   });

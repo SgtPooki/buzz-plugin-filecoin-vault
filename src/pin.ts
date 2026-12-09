@@ -56,6 +56,13 @@ export async function preflight(host: Host): Promise<void> {
       { cause: error }
     );
   }
+  // filecoin-pin compares the saved login's network with --network and prints this warning itself
+  const saved = /The saved login is for (\w+), but this command runs on/.exec(result.out)?.[1];
+  if (saved) {
+    throw new Error(
+      `Your filecoin-pin login is for ${saved}, but this build of Filecoin Vault stores on ${NETWORK}. Run \`filecoin-pin login --fresh --network ${NETWORK} --scopes createDataSet,addPieces,encrypt\` in a terminal (it replaces the ${saved} login), then try again.`
+    );
+  }
   if (result.code === 0) return;
   if (/No credentials found/.test(result.out)) {
     throw new Error(
