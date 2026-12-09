@@ -11,7 +11,7 @@ Buzz Vault is a desktop plugin for [Buzz](https://github.com/block/buzz) (Block�
 The plugin that builds from this branch is **Filecoin Vault**. It keeps no keys and talks to no storage provider itself: it hands one archive file to the `filecoin-pin` CLI, which encrypts and uploads it under your own saved login.
 
 1. Open a channel, press **Vault** in its header, then **Archive**.
-2. The plugin checks `filecoin-pin` is installed and logged in, exports the channel's signed messages and attachments into one CAR file, and runs `filecoin-pin add --encrypt` on it.
+2. The plugin checks `filecoin-pin` is installed and logged in on the build's network, exports the channel's signed messages and attachments into one CAR file, and runs `filecoin-pin add --encrypt` on it.
 3. It posts a receipt in the channel: root CID, piece CID, data set IDs, providers and the archive's SHA-256.
 4. To restore, paste a receipt into the panel and press **Restore**. It runs `filecoin-pin get`, saves the decrypted archive under `~/filecoin-vault-restores` and checks its SHA-256 against the receipt.
 
@@ -27,6 +27,18 @@ Limits: Buzz lets a plugin save at most 16 MiB per file, so a channel whose arch
 The network is fixed when the plugin is built; nothing in the plugin can change it afterwards. To load a build, open Buzz **Settings → Plugins → Manage plugins → Load from folder** and choose `dist` or `dist-dev`.
 
 `node tools/calibration-run.mjs <scratch-dir>` drives the development build outside Buzz, with a fake host and channel and the real `filecoin-pin`, through one Archive and Restore on Calibration.
+
+### Not in this version
+
+- **A separate login for the plugin.** It uses your normal `filecoin-pin` login. A narrower session for the plugin is a small later change with `filecoin-pin --credentials-file`.
+- **Archives or attachments over 16 MiB.** That is Buzz's per-file cap for plugins; lifting it needs a host change.
+- **Batching many archives into one transaction, or "save now" for everything pending.** `filecoin-pin add` commits one piece per run; the backup command batches but cannot read a local folder yet.
+- **Calibration in installed builds.** Release builds are mainnet only, so nobody gets "permanent storage" on a testnet.
+- **Archiving around an unreadable attachment.** The archive is all or nothing, so a receipt never covers less than it says.
+- **A cost preview before Archive.** `filecoin-pin` checks the account can pay and stops with a funding link if not.
+- **Choosing a receipt from the channel.** Restore takes pasted receipt text.
+- **Opening a restored archive in Buzz.** Restore saves the CAR file and proves it matches; it does not import messages back.
+- **Turn Seal and the agent tools.** They relied on a patched Buzz host and are not ported to `filecoin-pin`.
 
 The sections below describe the November prototype. Its Turn Seal, agent tools, settings card and in-plugin upload are not part of this build; their source is still in `src/` and still tested.
 
