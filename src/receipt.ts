@@ -29,7 +29,8 @@ const day = (secs: number | null, fallback: string): string =>
 // Formats a verified receipt from real upload results
 export function formatReceiptMessage(options: PostReceiptOptions): string {
   const { coverage, rootCid, upload } = options;
-  const providers = upload.providers.map((p) => `  - Provider ${p}`).join('\n');
+  // One line: a nested list swallows the lines after it in Buzz's markdown
+  const providers = upload.providers.map((p) => `Provider ${p}`).join(', ');
   const dataSetIds = upload.dataSetIds ?? (upload.dataSetId ? [upload.dataSetId] : []);
   return [
     '**Filecoin Vault: channel archive saved to Filecoin**',
@@ -41,7 +42,7 @@ export function formatReceiptMessage(options: PostReceiptOptions): string {
     dataSetIds.length > 0 ? `• **Data Set IDs:** ${dataSetIds.join(', ')}` : '',
     upload.txHash ? `• **Transaction Hash:** \`${upload.txHash}\`` : '',
     `• **Coverage:** ${coverage.eventCount} messages (${day(coverage.oldestCreatedAt, 'start')} to ${day(coverage.newestCreatedAt, 'now')}), ${coverage.attachmentCount} attachments`,
-    providers ? `• **Providers (${upload.providers.length} copies):**\n${providers}` : '',
+    providers ? `• **Providers (${upload.providers.length} copies):** ${providers}` : '',
     `• **PDP Proof Status:** ${upload.proofStatus ?? 'upload accepted, proving pending'}`,
     upload.retrievalUrls && upload.retrievalUrls[0] ? `• **Retrieval:** ${upload.retrievalUrls[0]}` : '',
     upload.sha256 ? `• **Archive SHA-256:** \`${upload.sha256}\`` : '',

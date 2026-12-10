@@ -104,7 +104,7 @@ describe('receipt module', () => {
     expect(message).toContain('**Data Set IDs:** 49615, 49616');
     expect(message).toContain('**Network:** mainnet');
     expect(message).toContain(stored.sha256);
-    expect(message).toContain('Provider 9');
+    expect(message).toContain('**Providers (2 copies):** Provider 9, Provider 2');
   });
 
   it('says who can read the archive: only the archiver when encrypted, anyone when public', () => {
