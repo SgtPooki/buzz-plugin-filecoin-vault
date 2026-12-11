@@ -10,9 +10,9 @@ const GET_OUTPUT = readFileSync(new URL('./fixtures/get-output.txt', import.meta
 type Reply = { code: number; out: string };
 
 // Fake Buzz host: records spawn calls and answers them from a script, no process and no network
-function fakeHost(reply: (args: readonly string[]) => Reply, files: Record<string, Uint8Array> = {}) {
+function fakeHost(reply: (args: readonly string[]) => Reply, files: Record<string, Uint8Array> = {}, version = '3.0.0') {
   const spawn = vi.fn(async (_id: string, options: any) => {
-    const { code, out } = reply(options.args);
+    const { code, out } = options.args[0] === '--version' && version ? { code: 0, out: `${version}\n` } : reply(options.args);
     options.onStdout?.(out);
     return { end: async () => {}, exited: Promise.resolve(code) };
   });
@@ -55,7 +55,7 @@ describe('preflight', () => {
   it('passes when the status command exits 0', async () => {
     const host = fakeHost(() => ({ code: 0, out: 'Status check complete' }));
     await preflight(host);
-    expect(host.spawn.mock.calls[0][1].args).toEqual(['balance', '--network', 'mainnet', '--no-update-check']);
+    expect(host.spawn.mock.calls[1][1].args).toEqual(['balance', '--network', 'mainnet', '--no-update-check']);
   });
 
   it('says how to install when filecoin-pin cannot start', async () => {
@@ -74,6 +74,11 @@ describe('preflight', () => {
     const out = '⚠ The saved login is for othernet, but this command runs on mainnet. Pass --network othernet, or run `filecoin-pin login --network mainnet`.\nStatus check complete';
     const host = fakeHost(() => ({ code: 0, out }));
     await expect(preflight(host)).rejects.toThrow(/login is for othernet.*stores on mainnet.*filecoin-pin login --fresh --network mainnet --scopes createDataSet,addPieces,encrypt/s);
+  });
+
+  it('refuses a filecoin-pin older than 3.0.0 and says how to upgrade', async () => {
+    const host = fakeHost(() => ({ code: 0, out: 'Status check complete' }), {}, '2.4.0');
+    await expect(preflight(host)).rejects.toThrow(/needs filecoin-pin 3\.0\.0 or later, and this is 2\.4\.0.*npm install -g filecoin-pin@latest/s);
   });
 
   it('says to update Buzz when the host lacks saveBytes or spawn', async () => {

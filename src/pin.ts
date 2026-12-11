@@ -50,12 +50,20 @@ export async function preflight(host: Host): Promise<void> {
     throw new Error('This Buzz does not offer saved files or processes to plugins. Update Buzz to 1.0 or later.');
   }
   let result: { code: number | null; out: string };
+  let version: string;
   try {
+    version = (await run(host, ['--version'])).out.trim();
     result = await run(host, ['balance', ...networkArgs]);
   } catch (error) {
     throw new Error(
       `Could not start filecoin-pin (${error instanceof Error ? error.message : String(error)}). Install it with \`npm install -g filecoin-pin\`, then restart Buzz.`,
       { cause: error }
+    );
+  }
+  // 3.0 changed the encryption format: it cannot use a login or open an encrypted archive made by 2.x
+  if (!(Number.parseInt(version) >= 3)) {
+    throw new Error(
+      `Filecoin Vault needs filecoin-pin 3.0.0 or later, and this is ${version || 'an unknown version'}. Run \`npm install -g filecoin-pin@latest\`, then \`filecoin-pin login --scopes createDataSet,addPieces,encrypt${networkFlag}\` again, because a login from an older version cannot encrypt.`
     );
   }
   // filecoin-pin compares the saved login's network with --network and prints this warning itself

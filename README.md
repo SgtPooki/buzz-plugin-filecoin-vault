@@ -15,7 +15,7 @@ The plugin that builds from this branch is **Filecoin Vault**. It keeps no keys 
 3. It posts a receipt in the channel: root CID, piece CID, data set IDs, providers and the archive's SHA-256.
 4. To restore, paste a receipt into the panel and press **Restore**. It runs `filecoin-pin get` and saves the result under `~/filecoin-vault-restores`: the decrypted archive, checked against the receipt's SHA-256, or a public archive's files, checked against the receipt's root CID.
 
-Requirements: Buzz 1.0 or later, and `filecoin-pin` 2.4 or later on your PATH, logged in with `filecoin-pin login --scopes createDataSet,addPieces,encrypt`.
+Requirements: Buzz 1.0 or later, and `filecoin-pin` 3.0 or later on your PATH, logged in with `filecoin-pin login --scopes createDataSet,addPieces,encrypt`.
 
 Limits: Buzz lets a plugin save at most 16 MiB per file, so a channel whose archive or any one attachment is larger cannot be archived yet. The plugin stops and says so before uploading. It also stops if an attachment cannot be read, instead of leaving it out.
 
