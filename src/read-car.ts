@@ -3,8 +3,8 @@ import { unixfs } from '@helia/unixfs';
 import type { NostrEvent } from './export.js';
 import type { SealManifest } from './seal.js';
 
-// Reads a plaintext seal CAR back into its events and manifest
-export async function readSealCar(carBytes: Uint8Array): Promise<{ events: NostrEvent[]; manifest: SealManifest | null }> {
+// Opens a CAR holding one folder and returns a reader for the files in it
+export async function openCar(carBytes: Uint8Array): Promise<(path: string) => Promise<Uint8Array>> {
   const reader = await CarReader.fromBytes(carBytes);
   const [root] = await reader.getRoots();
   if (!root) throw new Error('CAR has no roots');
@@ -22,32 +22,32 @@ export async function readSealCar(carBytes: Uint8Array): Promise<{ events: Nostr
         if (b) yield b;
       }
     },
-    async put(cid: any, bytes: Uint8Array) {
-      blocks.set(cid.toString(), bytes);
-      return cid;
-    },
     async has(cid: any) {
       return blocks.has(cid.toString());
     },
   };
   const fs = unixfs({ blockstore: blockstore as any });
-  const text = async (path: string) => {
+  return async (path) => {
     const chunks: Uint8Array[] = [];
-    for await (const c of fs.cat(path as any)) chunks.push(c);
+    for await (const c of fs.cat(`${root}/${path}` as any)) chunks.push(c);
     const out = new Uint8Array(chunks.reduce((n, c) => n + c.length, 0));
     let off = 0;
     for (const c of chunks) {
       out.set(c, off);
       off += c.length;
     }
-    return new TextDecoder().decode(out);
+    return out;
   };
-  let events: NostrEvent[] = [];
-  let manifest: SealManifest | null = null;
-  for await (const entry of fs.ls(root.toString() as any)) {
-    if (entry.name === 'events.ndjson') events = (await text(entry.path)).split('\n').filter(Boolean).map((l) => JSON.parse(l));
-    if (entry.name === 'manifest.json') manifest = JSON.parse(await text(entry.path));
-  }
+}
+
+// Reads a plaintext seal CAR back into its events and manifest
+export async function readSealCar(carBytes: Uint8Array): Promise<{ events: NostrEvent[]; manifest: SealManifest | null }> {
+  const read = await openCar(carBytes);
+  const text = async (path: string) => new TextDecoder().decode(await read(path));
+  const events: NostrEvent[] = await text('events.ndjson').then(parseEvents, () => []);
+  const manifest: SealManifest | null = await text('manifest.json').then(JSON.parse, () => null);
   if (events.length === 0) throw new Error('Seal has no events.ndjson');
   return { events, manifest };
 }
+
+export const parseEvents = (ndjson: string): NostrEvent[] => ndjson.split('\n').filter(Boolean).map((l) => JSON.parse(l));

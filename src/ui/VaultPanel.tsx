@@ -1,7 +1,11 @@
 import type { ChannelLauncherProps, ChannelPanelContext, Context } from '@buzz/author';
 import { archiveChannel, type ArchiveSession } from '../archive.js';
 import { MAINNET_COST_NOTE, RESTORE_DIR, preflight, restoreArchive } from '../pin.js';
+import { parseEvents } from '../read-car.js';
 import { formatReceiptMessage, parseReceiptMessage, postReceipt } from '../receipt.js';
+import { attachmentsOf, shortKey, when } from '../transcript.js';
+import { verifyEvent } from '../verify.js';
+import type { NostrEvent } from '../export.js';
 
 export interface VaultPanelProps {
   channelContext?: ChannelPanelContext;
@@ -36,6 +40,7 @@ export function createVaultPanelComponent(ctx: Context) {
     const [receipt, setReceipt] = React.useState('');
     const [encrypt, setEncrypt] = React.useState(true);
     const [test, setTest] = React.useState(testNetwork);
+    const [restored, setRestored] = React.useState<Array<{ event: NostrEvent; signed: boolean }> | null>(null);
     const network = test ? 'calibration' : 'mainnet';
     const log = (text: string) => setOutput((prev) => prev + text);
 
@@ -70,8 +75,20 @@ export function createVaultPanelComponent(ctx: Context) {
     const restore = guard(async () => {
       const parsed = parseReceiptMessage(receipt);
       await preflight(ctx.host, parsed.network === 'calibration' ? 'calibration' : 'mainnet');
-      const { bytes, name, matched } = await restoreArchive(ctx.host, parsed, log);
+      setRestored(null);
+      const { bytes, name, matched, read } = await restoreArchive(ctx.host, parsed, log);
       log(`\nRESTORED. ${bytes.length} bytes, ${matched} matches the receipt.\nSaved as ${RESTORE_DIR}/${name}\n`);
+      const messages = parseEvents(new TextDecoder().decode(await read('events.ndjson'))).map((event) => {
+        const check = verifyEvent(event);
+        return { event, signed: check.idMatches && check.signatureValid };
+      });
+      const signed = messages.filter((m) => m.signed).length;
+      log(`${signed} of ${messages.length} messages carry a valid signature from their author.\n`);
+      // Only a public archive comes back as a folder, and only newer archives hold the page
+      if (!parsed.encrypted && (await read('transcript.html').then(() => true, () => false))) {
+        log(`To read it outside Buzz, open ${RESTORE_DIR}/${name}/transcript.html\n`);
+      }
+      setRestored(messages);
     });
 
     return (
@@ -124,6 +141,20 @@ export function createVaultPanelComponent(ctx: Context) {
           </label>
         </details>
         <pre aria-live="polite" style={{ whiteSpace: 'pre-wrap', userSelect: 'text' }}>{output}</pre>
+        {restored && (
+          <section aria-label="Restored messages" style={{ userSelect: 'text' }}>
+            {restored.map(({ event, signed }) => (
+              <article key={event.id}>
+                <strong title={event.pubkey}>{shortKey(event.pubkey)}</strong> <small>{when(event.created_at)}</small>
+                {!signed && <small> SIGNATURE NOT VALID</small>}
+                <p style={{ whiteSpace: 'pre-wrap' }}>{event.content}</p>
+                {attachmentsOf(event).map((a) => (
+                  <p key={a.sha256}>Attachment: {a.name ?? a.sha256}</p>
+                ))}
+              </article>
+            ))}
+          </section>
+        )}
       </section>
     );
   };

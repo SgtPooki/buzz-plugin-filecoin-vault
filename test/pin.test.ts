@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { CarReader } from '@ipld/car';
 import { describe, expect, it, vi } from 'vitest';
 import { exportChannel, serializeEventsToNdjson } from '../src/export.js';
+import { renderTranscript } from '../src/transcript.js';
 import { MAX_SAVE_BYTES, parseAddOutput, preflight, restoreArchive, sha256Hex, storeArchive } from '../src/pin.js';
 
 const ADD_OUTPUT = readFileSync(new URL('./fixtures/add-output.txt', import.meta.url), 'utf8');
@@ -120,6 +121,7 @@ describe('storeArchive', () => {
       {
         [`${rootCid}/events.ndjson`]: text(serializeEventsToNdjson(events)),
         [`${rootCid}/manifest.json`]: text(JSON.stringify(coverage, null, 2)),
+        [`${rootCid}/transcript.html`]: text(renderTranscript(events, coverage)),
         [`${rootCid}/attachments/${sha}`]: data,
       }
     );
