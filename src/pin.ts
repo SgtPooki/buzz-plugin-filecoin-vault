@@ -1,4 +1,5 @@
 import type { Host } from '@buzz/author';
+import { buildCar, type CoverageManifest } from './export.js';
 
 // Set at build time: mainnet, or calibration in a development build
 declare const __VAULT_NETWORK__: string;
@@ -75,7 +76,7 @@ export async function preflight(host: Host): Promise<void> {
 
 // ponytail: parses the CLI's human-readable summary; switch to JSON output when filecoin-pin has one
 export function parseAddOutput(out: string): Pick<StoredArchive, 'rootCid' | 'pieceCid' | 'providers' | 'dataSetIds'> {
-  const summary = out.slice(out.lastIndexOf('Add Complete'));
+  const summary = out.slice(Math.max(out.lastIndexOf('Add Complete'), out.lastIndexOf('Import Complete')));
   const rootCid = /Root CID:\s*(\S+)/.exec(summary)?.[1];
   const pieceCid = /Piece CID:\s*(\S+)/.exec(summary)?.[1];
   if (!rootCid || !pieceCid) throw new Error('filecoin-pin did not report a finished upload');
@@ -101,7 +102,9 @@ export async function storeArchive(
   const sha256 = await sha256Hex(bytes);
   const saved = await host.saveBytes!(bytes, { sha256 });
   try {
-    const { code, out } = await run(host, ['add', saved.path, ...networkArgs, ...(encrypt ? ['--encrypt'] : [])], log);
+    // The archive is a CAR file, which `add` only takes to encrypt; `import` stores it as it is, so its files open on IPFS
+    const args = encrypt ? ['add', saved.path, ...networkArgs, '--encrypt'] : ['import', saved.path, ...networkArgs];
+    const { code, out } = await run(host, args, log);
     if (code !== 0) throw new Error(`filecoin-pin could not upload the archive:\n${tail(out)}`);
     return { ...parseAddOutput(out), sha256, network: NETWORK, encrypted: encrypt };
   } finally {
@@ -110,22 +113,38 @@ export async function storeArchive(
   }
 }
 
-// Fetches and decrypts an archive, and proves it matches the hash in its receipt
+// A public archive comes back as its files. Packing them again gives the same Root CID, but not the same
+// archive file: the order of its blocks varies, so the receipt's SHA-256 cannot be checked from the files.
+async function repack(read: (path: string) => Promise<Uint8Array>): Promise<{ carBytes: Uint8Array; rootCid: string }> {
+  const manifest: CoverageManifest = JSON.parse(new TextDecoder().decode(await read('manifest.json')));
+  const paths = ['events.ndjson', 'manifest.json', ...manifest.attachments.map((a) => `attachments/${a.sha256}`)];
+  const files = await Promise.all(paths.map(async (path) => ({ path, content: await read(path) })));
+  return buildCar(files);
+}
+
+// Fetches an archive, decrypting it if needed, and proves it matches its receipt
 export async function restoreArchive(
   host: Host,
-  receipt: Pick<StoredArchive, 'rootCid' | 'sha256' | 'network'>,
+  receipt: Pick<StoredArchive, 'rootCid' | 'sha256' | 'network'> & { encrypted?: boolean },
   log?: Log
-): Promise<{ bytes: Uint8Array; name: string }> {
+): Promise<{ bytes: Uint8Array; name: string; matched: 'SHA-256' | 'Root CID' }> {
   if (receipt.network !== NETWORK) {
     throw new Error(`This receipt is for ${receipt.network}, and this build of Filecoin Vault only reads ${NETWORK}.`);
   }
   const { code, out } = await run(host, ['get', receipt.rootCid, '.', ...networkArgs], log, RESTORE_DIR);
   const name = /^Saved to (.+)$/m.exec(out)?.[1];
   if (code !== 0 || !name) throw new Error(`filecoin-pin could not fetch the archive:\n${tail(out)}`);
+  if (receipt.encrypted === false) {
+    const { carBytes, rootCid } = await repack((path) => host.readFile!(`${name}/${path}`, { cwd: RESTORE_DIR }));
+    if (rootCid !== receipt.rootCid) {
+      throw new Error(`The restored files do not match their receipt: they pack to Root CID ${rootCid}, expected ${receipt.rootCid}.`);
+    }
+    return { bytes: carBytes, name, matched: 'Root CID' };
+  }
   const bytes = await host.readFile!(name, { cwd: RESTORE_DIR });
   const sha256 = await sha256Hex(bytes);
   if (sha256 !== receipt.sha256) {
     throw new Error(`The restored archive does not match its receipt: got SHA-256 ${sha256}, expected ${receipt.sha256}.`);
   }
-  return { bytes, name };
+  return { bytes, name, matched: 'SHA-256' };
 }

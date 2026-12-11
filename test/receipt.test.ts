@@ -116,11 +116,12 @@ describe('receipt module', () => {
     expect(open).toContain('**Access:** public');
     expect(open).toContain('Anyone with this receipt can read it');
     expect(open).not.toContain('Encrypted by');
+    expect(parseReceiptMessage(open).encrypted).toBe(false);
   });
 
   it('parses a receipt back, as markdown or as text copied from the chat', () => {
     const message = formatReceiptMessage({ channelId: 'ch_test_123', coverage: mockCoverage, upload: stored });
-    const want = { rootCid: stored.rootCid, sha256: stored.sha256, network: 'mainnet' };
+    const want = { rootCid: stored.rootCid, sha256: stored.sha256, network: 'mainnet', encrypted: true };
     expect(parseReceiptMessage(message)).toEqual(want);
     expect(parseReceiptMessage(message.replace(/[*`]/g, ''))).toEqual(want);
   });

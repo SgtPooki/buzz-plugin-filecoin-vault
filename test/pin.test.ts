@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs';
+import { CarReader } from '@ipld/car';
 import { describe, expect, it, vi } from 'vitest';
+import { exportChannel, serializeEventsToNdjson } from '../src/export.js';
 import { MAX_SAVE_BYTES, NETWORK, parseAddOutput, preflight, restoreArchive, sha256Hex, storeArchive } from '../src/pin.js';
 
 const ADD_OUTPUT = readFileSync(new URL('./fixtures/add-output.txt', import.meta.url), 'utf8');
@@ -102,11 +104,33 @@ describe('storeArchive', () => {
     expect(host.deleteManagedFile).toHaveBeenCalledWith('/managed/archive-1.car');
   });
 
-  it('uploads without --encrypt for a public archive and says so in the result', async () => {
-    const host = fakeHost(() => ({ code: 0, out: ADD_OUTPUT }));
-    const stored = await storeArchive(host, new Uint8Array(4), { encrypt: false });
-    expect(host.spawn.mock.calls[0][1].args).toEqual(['add', '/managed/archive-1.car', '--network', 'mainnet', '--no-update-check']);
-    expect(stored.encrypted).toBe(false);
+  it('stores a real public archive with import, and restores it from the files get writes', async () => {
+    const data = new TextEncoder().encode('attachment');
+    const sha = await sha256Hex(data);
+    const events = [{ id: '1'.repeat(64), pubkey: 'a'.repeat(64), created_at: 1, kind: 9, tags: [['imeta', `x ${sha}`]], content: 'hi', sig: 'b'.repeat(128) }];
+    const { carBytes, rootCid, coverage } = await exportChannel({ channelId: 'c', events, attachments: [{ sha256: sha, data, path: `attachments/${sha}` }] });
+    const text = (value: string) => new TextEncoder().encode(value);
+    const host = fakeHost(
+      (args) => {
+        if (args[0] === 'get') return { code: 0, out: `Saved to ${rootCid}` };
+        // As filecoin-pin 2.4.0: add takes a CAR file only to encrypt it
+        return args[0] === 'add' && !args.includes('--encrypt')
+          ? { code: 1, out: "Input appears to be a CAR file. Use 'filecoin-pin import' to upload it as-is." }
+          : { code: 0, out: ADD_OUTPUT.replace('Add Complete', 'Import Complete') };
+      },
+      {
+        [`${rootCid}/events.ndjson`]: text(serializeEventsToNdjson(events)),
+        [`${rootCid}/manifest.json`]: text(JSON.stringify(coverage, null, 2)),
+        [`${rootCid}/attachments/${sha}`]: data,
+      }
+    );
+    await CarReader.fromBytes(carBytes); // throws unless the archive really is a CAR file
+    const stored = await storeArchive(host, carBytes, { encrypt: false });
+    expect(host.spawn.mock.calls[0][1].args).toEqual(['import', '/managed/archive-1.car', '--network', 'mainnet', '--no-update-check']);
+    expect(stored).toMatchObject({ encrypted: false, sha256: await sha256Hex(carBytes) });
+    expect(await restoreArchive(host, { ...stored, rootCid })).toMatchObject({ name: rootCid, matched: 'Root CID' });
+    host.readFile.mockImplementation(async () => text('{"attachments":[]}'));
+    await expect(restoreArchive(host, { ...stored, rootCid })).rejects.toThrow(/do not match their receipt/);
   });
 
   it('fails with the end of the CLI output when the upload exits non-zero', async () => {

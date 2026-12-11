@@ -11,9 +11,9 @@ Buzz Vault is a desktop plugin for [Buzz](https://github.com/block/buzz) (Blockâ
 The plugin that builds from this branch is **Filecoin Vault**. It keeps no keys and talks to no storage provider itself: it hands one archive file to the `filecoin-pin` CLI, which encrypts and uploads it under your own saved login.
 
 1. Open a channel, press **Vault** in its header, then **Archive**.
-2. The plugin checks `filecoin-pin` is installed and logged in on the build's network, exports the channel's signed messages and attachments into one CAR file, and runs `filecoin-pin add --encrypt` on it.
+2. The plugin checks `filecoin-pin` is installed and logged in on the build's network, exports the channel's signed messages and attachments into one CAR file, and runs `filecoin-pin add --encrypt` on it, or `filecoin-pin import` if you chose Public.
 3. It posts a receipt in the channel: root CID, piece CID, data set IDs, providers and the archive's SHA-256.
-4. To restore, paste a receipt into the panel and press **Restore**. It runs `filecoin-pin get`, saves the decrypted archive under `~/filecoin-vault-restores` and checks its SHA-256 against the receipt.
+4. To restore, paste a receipt into the panel and press **Restore**. It runs `filecoin-pin get` and saves the result under `~/filecoin-vault-restores`: the decrypted archive, checked against the receipt's SHA-256, or a public archive's files, checked against the receipt's root CID.
 
 Requirements: Buzz 1.0 or later, and `filecoin-pin` 2.4 or later on your PATH, logged in with `filecoin-pin login --scopes createDataSet,addPieces,encrypt`.
 

@@ -64,8 +64,8 @@ export function createVaultPanelComponent(ctx: Context) {
     const restore = guard(async () => {
       const parsed = parseReceiptMessage(receipt);
       await preflight(ctx.host);
-      const { bytes, name } = await restoreArchive(ctx.host, parsed, log);
-      log(`\nRESTORED. ${bytes.length} bytes, SHA-256 matches the receipt.\nSaved as ${RESTORE_DIR}/${name}\n`);
+      const { bytes, name, matched } = await restoreArchive(ctx.host, parsed, log);
+      log(`\nRESTORED. ${bytes.length} bytes, ${matched} matches the receipt.\nSaved as ${RESTORE_DIR}/${name}\n`);
     });
 
     return (
