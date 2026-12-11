@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { CarReader } from '@ipld/car';
 import { describe, expect, it, vi } from 'vitest';
 import { exportChannel, serializeEventsToNdjson } from '../src/export.js';
-import { MAX_SAVE_BYTES, TEST_MAX_BYTES, parseAddOutput, preflight, restoreArchive, sha256Hex, storeArchive } from '../src/pin.js';
+import { MAX_SAVE_BYTES, parseAddOutput, preflight, restoreArchive, sha256Hex, storeArchive } from '../src/pin.js';
 
 const ADD_OUTPUT = readFileSync(new URL('./fixtures/add-output.txt', import.meta.url), 'utf8');
 const GET_OUTPUT = readFileSync(new URL('./fixtures/get-output.txt', import.meta.url), 'utf8');
@@ -132,11 +132,11 @@ describe('storeArchive', () => {
     await expect(restoreArchive(host, { ...stored, rootCid })).rejects.toThrow(/do not match their receipt/);
   });
 
-  it('caps a test archive at 1 MiB and stores a smaller one on calibration', async () => {
+  it('gives a test archive the same 16 MiB limit as mainnet', async () => {
     const host = fakeHost(() => ({ code: 0, out: ADD_OUTPUT }));
-    await expect(storeArchive(host, new Uint8Array(TEST_MAX_BYTES + 1), { network: 'calibration' })).rejects.toThrow(/test archive on calibration can be at most 1\.0 MiB/);
+    await expect(storeArchive(host, new Uint8Array(MAX_SAVE_BYTES + 1), { network: 'calibration' })).rejects.toThrow(/at most 16 MiB/);
     expect(host.saveBytes).not.toHaveBeenCalled();
-    const stored = await storeArchive(host, new Uint8Array(TEST_MAX_BYTES), { network: 'calibration' });
+    const stored = await storeArchive(host, new Uint8Array(MAX_SAVE_BYTES), { network: 'calibration' });
     expect(host.spawn.mock.calls[0][1].args).toEqual(['add', '/managed/archive-1.car', '--network', 'calibration', '--no-update-check', '--encrypt']);
     expect(stored.network).toBe('calibration');
   });

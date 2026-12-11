@@ -21,7 +21,7 @@ Limits: Buzz lets a plugin save at most 16 MiB per file, so a channel whose arch
 
 `pnpm build` writes the plugin to `dist/`. To load it, open Buzz **Settings → Plugins → Manage plugins → Load from folder** and choose `dist`.
 
-The plugin stores on Filecoin mainnet. To try it without paying, open **Advanced** in the panel and turn on **Use Calibration test network**. While it is on, the panel shows a test banner, every receipt says it is a test archive and not permanent storage, and an archive can be at most 1 MiB. The switch is saved nowhere: it is off again when Buzz restarts. Your `filecoin-pin` login must be for the network in use. Restore reads the network from the receipt.
+The plugin stores on Filecoin mainnet. To try it without paying, open **Advanced** in the panel and turn on **Use Calibration test network**. While it is on, the panel shows a test banner, every receipt says it is a test archive and not permanent storage, and after each test archive the panel says what it would cost on mainnet. The banner cannot be dismissed; its **Switch to mainnet** button turns the test network off. The switch is saved nowhere: it is off again when Buzz restarts. Your `filecoin-pin` login must be for the network in use. Restore reads the network from the receipt.
 
 `node tools/calibration-run.mjs <scratch-dir>` drives the build outside Buzz, with a fake host and channel and the real `filecoin-pin`, through one Archive and Restore on Calibration.
 

@@ -21,6 +21,7 @@ async function panel() {
     toggle: () => find(render(), (n) => n.props.type === 'checkbox'),
     banner: () => text(find(render(), (n) => n.props.role === 'alert')),
     all: () => text(render()),
+    switchBack: () => find(render(), (n) => n.type === 'button' && text(n).includes('Switch to mainnet')),
   };
 }
 
@@ -35,7 +36,7 @@ describe('test network switch', () => {
 
     first.toggle().props.onChange({ target: { checked: true } });
     expect(first.toggle().props.checked).toBe(true);
-    expect(first.banner()).toBe('TEST MODE. Archives go to the Calibration test network, are limited to 1.0 MiB and are not permanent storage. This turns off when Buzz restarts.');
+    expect(first.banner()).toBe('TEST MODE. Archives go to the Calibration test network and are not permanent storage. Use mainnet for anything you want to keep. This turns off when Buzz restarts. Switch to mainnet');
     expect(first.all()).toContain('on Filecoin calibration');
     // Reopening the panel keeps it; nothing was saved
     expect((await panel()).toggle().props.checked).toBe(true);
@@ -43,6 +44,13 @@ describe('test network switch', () => {
 
     // A restart loads the plugin again
     vi.resetModules();
-    expect((await panel()).toggle().props.checked).toBe(false);
+    const second = await panel();
+    expect(second.toggle().props.checked).toBe(false);
+
+    // The banner's button is the way out of test mode
+    second.toggle().props.onChange({ target: { checked: true } });
+    second.switchBack().props.onClick();
+    expect(second.toggle().props.checked).toBe(false);
+    expect(second.banner()).toBe('');
   });
 });
