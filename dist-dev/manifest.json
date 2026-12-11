@@ -1,0 +1,16 @@
+{
+  "id": "sgtpooki.filecoin-vault",
+  "name": "Filecoin Vault (calibration dev build)",
+  "apiVersion": 1,
+  "description": "Archive a channel, encrypted, to Filecoin with your own filecoin-pin login, and restore it from its receipt.",
+  "host": {
+    "managedFiles": true,
+    "files": true,
+    "processes": [
+      {
+        "id": "pin",
+        "program": "filecoin-pin"
+      }
+    ]
+  }
+}

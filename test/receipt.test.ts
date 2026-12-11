@@ -107,6 +107,14 @@ describe('receipt module', () => {
     expect(message).toContain('**Providers (2 copies):** Provider 9, Provider 2');
   });
 
+  it('marks a test network receipt as a test archive, and still parses it', () => {
+    const options = { channelId: 'ch_test_123', coverage: mockCoverage };
+    expect(formatReceiptMessage({ ...options, upload: stored })).not.toContain('TEST ARCHIVE');
+    const test = formatReceiptMessage({ ...options, upload: { ...stored, network: 'calibration' } });
+    expect(test).toContain('**TEST ARCHIVE.** Stored on the calibration test network, which is not permanent storage. Do not rely on it.');
+    expect(parseReceiptMessage(test)).toMatchObject({ rootCid: stored.rootCid, network: 'calibration' });
+  });
+
   it('says who can read the archive: only the archiver when encrypted, anyone when public', () => {
     const options = { channelId: 'ch_test_123', coverage: mockCoverage };
     const encrypted = formatReceiptMessage({ ...options, upload: { ...stored, encrypted: true } });

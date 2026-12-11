@@ -1,6 +1,6 @@
-// Drives the built development plugin outside Buzz: Archive, then Restore, on the Calibration testnet.
+// Drives the built plugin outside Buzz, with the test network switch on: Archive, then Restore, on the Calibration testnet.
 // The Buzz host, relay session and React are fakes; filecoin-pin and the network are real.
-// Usage: pnpm build:dev && node tools/calibration-run.mjs <scratch-dir>
+// Usage: pnpm build && node tools/calibration-run.mjs <scratch-dir>
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
@@ -8,8 +8,7 @@ import { join, resolve } from 'node:path';
 
 const scratch = resolve(process.argv[2] ?? '');
 if (!process.argv[2]) throw new Error('Pass a scratch directory');
-const bundle = new URL('../dist-dev/plugin.js', import.meta.url);
-if (!(await readFile(bundle, 'utf8')).includes('"calibration"')) throw new Error('dist-dev is not a development build');
+const bundle = new URL('../dist/plugin.js', import.meta.url);
 const { apply } = await import(bundle.href);
 
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
@@ -71,6 +70,7 @@ const render = () => ((cursor = 0), panel.component({ channelContext: { channelI
 const click = (label) => find(render(), (n) => n.type === 'button' && n.children.join('').startsWith(label)).props.onClick();
 const output = () => find(render(), (n) => n.type === 'pre').children.join('');
 
+find(render(), (n) => n.type === 'input' && n.props.type === 'checkbox').props.onChange({ target: { checked: true } });
 await click('Archive');
 console.log(output());
 if (posted.length !== 1) throw new Error('no receipt was posted');

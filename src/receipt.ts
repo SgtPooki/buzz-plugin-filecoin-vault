@@ -35,6 +35,7 @@ export function formatReceiptMessage(options: PostReceiptOptions): string {
   return [
     '**Filecoin Vault: channel archive saved to Filecoin**',
     '',
+    upload.network && upload.network !== 'mainnet' ? `**TEST ARCHIVE.** Stored on the ${upload.network} test network, which is not permanent storage. Do not rely on it.` : '',
     `• **Root CID:** \`${upload.rootCid ?? rootCid}\``,
     `• **Piece CID:** \`${upload.pieceCid}\``,
     upload.network ? `• **Network:** ${upload.network}` : '',

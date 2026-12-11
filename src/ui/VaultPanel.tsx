@@ -1,6 +1,6 @@
 import type { ChannelLauncherProps, ChannelPanelContext, Context } from '@buzz/author';
 import { archiveChannel, type ArchiveSession } from '../archive.js';
-import { NETWORK, RESTORE_DIR, preflight, restoreArchive } from '../pin.js';
+import { RESTORE_DIR, TEST_MAX_BYTES, mib, preflight, restoreArchive } from '../pin.js';
 import { formatReceiptMessage, parseReceiptMessage, postReceipt } from '../receipt.js';
 
 export interface VaultPanelProps {
@@ -24,6 +24,9 @@ export function createVaultChannelLauncher(ctx: Context) {
   };
 }
 
+// The Advanced test switch. Held here in memory and saved nowhere, so it is off again when Buzz restarts.
+let testNetwork = false;
+
 export function createVaultPanelComponent(ctx: Context) {
   const React = ctx.react;
 
@@ -32,6 +35,8 @@ export function createVaultPanelComponent(ctx: Context) {
     const [output, setOutput] = React.useState('');
     const [receipt, setReceipt] = React.useState('');
     const [encrypt, setEncrypt] = React.useState(true);
+    const [test, setTest] = React.useState(testNetwork);
+    const network = test ? 'calibration' : 'mainnet';
     const log = (text: string) => setOutput((prev) => prev + text);
 
     const guard = (action: () => Promise<void>) => async () => {
@@ -50,7 +55,7 @@ export function createVaultPanelComponent(ctx: Context) {
       const session = ctx.relay?.snapshot?.()?.session as ArchiveSession | undefined;
       if (!channelContext || !session) throw new Error('Open Filecoin Vault from a channel to archive it.');
       const { channelId } = channelContext;
-      const { stored, coverage } = await archiveChannel({ host: ctx.host, session, channelId, encrypt, log });
+      const { stored, coverage } = await archiveChannel({ host: ctx.host, session, channelId, encrypt, network, log });
       const options = { channelId, coverage, upload: stored };
       setReceipt(formatReceiptMessage(options));
       try {
@@ -63,15 +68,21 @@ export function createVaultPanelComponent(ctx: Context) {
 
     const restore = guard(async () => {
       const parsed = parseReceiptMessage(receipt);
-      await preflight(ctx.host);
+      await preflight(ctx.host, parsed.network === 'calibration' ? 'calibration' : 'mainnet');
       const { bytes, name, matched } = await restoreArchive(ctx.host, parsed, log);
       log(`\nRESTORED. ${bytes.length} bytes, ${matched} matches the receipt.\nSaved as ${RESTORE_DIR}/${name}\n`);
     });
 
     return (
       <section style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)', padding: 'var(--space-panel-inset)' }}>
+        {test && (
+          <p role="alert">
+            <strong>TEST MODE.</strong> Archives go to the Calibration test network, are limited to {mib(TEST_MAX_BYTES)} and
+            are not permanent storage. This turns off when Buzz restarts.
+          </p>
+        )}
         <p>
-          Saves this channel's messages and attachments as one archive on Filecoin {NETWORK}, paid for by your own
+          Saves this channel's messages and attachments as one archive on Filecoin {network}, paid for by your own
           filecoin-pin login, and posts a receipt here.
         </p>
         <label>
@@ -96,6 +107,18 @@ export function createVaultPanelComponent(ctx: Context) {
         <button type="button" disabled={busy || !receipt.trim()} onClick={restore}>
           Restore
         </button>
+        <details>
+          <summary>Advanced</summary>
+          <label>
+            <input
+              type="checkbox"
+              checked={test}
+              disabled={busy}
+              onChange={(event) => setTest((testNetwork = event.target.checked))}
+            />{' '}
+            Use Calibration test network
+          </label>
+        </details>
         <pre aria-live="polite" style={{ whiteSpace: 'pre-wrap', userSelect: 'text' }}>{output}</pre>
       </section>
     );

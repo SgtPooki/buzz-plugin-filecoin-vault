@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { CarReader } from '@ipld/car';
 import { describe, expect, it, vi } from 'vitest';
 import { exportChannel, serializeEventsToNdjson } from '../src/export.js';
-import { MAX_SAVE_BYTES, NETWORK, parseAddOutput, preflight, restoreArchive, sha256Hex, storeArchive } from '../src/pin.js';
+import { MAX_SAVE_BYTES, TEST_MAX_BYTES, parseAddOutput, preflight, restoreArchive, sha256Hex, storeArchive } from '../src/pin.js';
 
 const ADD_OUTPUT = readFileSync(new URL('./fixtures/add-output.txt', import.meta.url), 'utf8');
 const GET_OUTPUT = readFileSync(new URL('./fixtures/get-output.txt', import.meta.url), 'utf8');
@@ -29,12 +29,6 @@ function fakeHost(reply: (args: readonly string[]) => Reply, files: Record<strin
   const deleteManagedFile = vi.fn(async () => {});
   return { spawn, saveBytes, readFile, deleteManagedFile } as any;
 }
-
-describe('build network', () => {
-  it('is mainnet outside a development build', () => {
-    expect(NETWORK).toBe('mainnet');
-  });
-});
 
 describe('parseAddOutput', () => {
   it('reads CIDs, providers and data set ids from real filecoin-pin output', () => {
@@ -73,7 +67,7 @@ describe('preflight', () => {
     // Warning text as filecoin-pin 2.4.0 prints it
     const out = '⚠ The saved login is for othernet, but this command runs on mainnet. Pass --network othernet, or run `filecoin-pin login --network mainnet`.\nStatus check complete';
     const host = fakeHost(() => ({ code: 0, out }));
-    await expect(preflight(host)).rejects.toThrow(/login is for othernet.*stores on mainnet.*filecoin-pin login --fresh --network mainnet --scopes createDataSet,addPieces,encrypt/s);
+    await expect(preflight(host)).rejects.toThrow(/login is for othernet.*set to store on mainnet.*filecoin-pin login --fresh --network mainnet --scopes createDataSet,addPieces,encrypt/s);
   });
 
   it('refuses a filecoin-pin older than 3.0.0 and says how to upgrade', async () => {
@@ -138,6 +132,15 @@ describe('storeArchive', () => {
     await expect(restoreArchive(host, { ...stored, rootCid })).rejects.toThrow(/do not match their receipt/);
   });
 
+  it('caps a test archive at 1 MiB and stores a smaller one on calibration', async () => {
+    const host = fakeHost(() => ({ code: 0, out: ADD_OUTPUT }));
+    await expect(storeArchive(host, new Uint8Array(TEST_MAX_BYTES + 1), { network: 'calibration' })).rejects.toThrow(/test archive on calibration can be at most 1\.0 MiB/);
+    expect(host.saveBytes).not.toHaveBeenCalled();
+    const stored = await storeArchive(host, new Uint8Array(TEST_MAX_BYTES), { network: 'calibration' });
+    expect(host.spawn.mock.calls[0][1].args).toEqual(['add', '/managed/archive-1.car', '--network', 'calibration', '--no-update-check', '--encrypt']);
+    expect(stored.network).toBe('calibration');
+  });
+
   it('fails with the end of the CLI output when the upload exits non-zero', async () => {
     const host = fakeHost(() => ({ code: 1, out: 'Error: Insufficient funds. Top up at https://pay.filecoin.cloud' }));
     await expect(storeArchive(host, new Uint8Array(4))).rejects.toThrow(/Insufficient funds/);
@@ -158,6 +161,12 @@ describe('restoreArchive', () => {
   it('fails when the restored bytes differ from the receipt hash', async () => {
     const host = fakeHost(() => ({ code: 0, out: GET_OUTPUT }), { 'sample.car': bytes });
     await expect(restoreArchive(host, { rootCid: 'bafkroot', sha256: 'ab'.repeat(32), network: 'mainnet' })).rejects.toThrow(/does not match/);
+  });
+
+  it('fetches from the network the receipt names', async () => {
+    const host = fakeHost(() => ({ code: 0, out: GET_OUTPUT }), { 'sample.car': bytes });
+    await restoreArchive(host, { rootCid: 'bafkroot', sha256: await sha256Hex(bytes), network: 'calibration' });
+    expect(host.spawn.mock.calls[0][1].args).toEqual(['get', 'bafkroot', '.', '--network', 'calibration', '--no-update-check']);
   });
 
   it('refuses a receipt from another network before fetching', async () => {

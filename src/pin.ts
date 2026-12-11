@@ -1,12 +1,13 @@
 import type { Host } from '@buzz/author';
 import { buildCar, type CoverageManifest } from './export.js';
 
-// Set at build time: mainnet, or calibration in a development build
-declare const __VAULT_NETWORK__: string;
-export const NETWORK = __VAULT_NETWORK__;
+// Mainnet, unless the Advanced test switch in the panel is on
+export type Network = 'mainnet' | 'calibration';
 
 // Buzz saves at most 16 MiB per managed file
 export const MAX_SAVE_BYTES = 16 * 1024 * 1024;
+// Test archives are for trying the plugin out, not for parking data on testnet providers
+export const TEST_MAX_BYTES = 1024 * 1024;
 export const RESTORE_DIR = '~/filecoin-vault-restores';
 
 export interface StoredArchive {
@@ -28,8 +29,7 @@ export async function sha256Hex(bytes: Uint8Array): Promise<string> {
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-const networkArgs = ['--network', NETWORK, '--no-update-check'];
-const networkFlag = NETWORK === 'mainnet' ? '' : ` --network ${NETWORK}`;
+const networkArgs = (network: Network) => ['--network', network, '--no-update-check'];
 const tail = (out: string) => out.trim().split('\n').slice(-6).join('\n');
 
 async function run(host: Host, args: string[], log?: Log, cwd?: string): Promise<{ code: number | null; out: string }> {
@@ -45,7 +45,8 @@ async function run(host: Host, args: string[], log?: Log, cwd?: string): Promise
 }
 
 // Fails with the fix when filecoin-pin is missing or not logged in
-export async function preflight(host: Host): Promise<void> {
+export async function preflight(host: Host, network: Network = 'mainnet'): Promise<void> {
+  const networkFlag = network === 'mainnet' ? '' : ` --network ${network}`;
   if (!host?.spawn || !host.saveBytes) {
     throw new Error('This Buzz does not offer saved files or processes to plugins. Update Buzz to 1.0 or later.');
   }
@@ -53,7 +54,7 @@ export async function preflight(host: Host): Promise<void> {
   let version: string;
   try {
     version = (await run(host, ['--version'])).out.trim();
-    result = await run(host, ['balance', ...networkArgs]);
+    result = await run(host, ['balance', ...networkArgs(network)]);
   } catch (error) {
     throw new Error(
       `Could not start filecoin-pin (${error instanceof Error ? error.message : String(error)}). Install it with \`npm install -g filecoin-pin\`, then restart Buzz.`,
@@ -70,7 +71,7 @@ export async function preflight(host: Host): Promise<void> {
   const saved = /The saved login is for (\w+), but this command runs on/.exec(result.out)?.[1];
   if (saved) {
     throw new Error(
-      `Your filecoin-pin login is for ${saved}, but this build of Filecoin Vault stores on ${NETWORK}. Run \`filecoin-pin login --fresh --network ${NETWORK} --scopes createDataSet,addPieces,encrypt\` in a terminal (it replaces the ${saved} login), then try again.`
+      `Your filecoin-pin login is for ${saved}, but Filecoin Vault is set to store on ${network}. Run \`filecoin-pin login --fresh --network ${network} --scopes createDataSet,addPieces,encrypt\` in a terminal (it replaces the ${saved} login), then try again.`
     );
   }
   if (result.code === 0) return;
@@ -79,7 +80,7 @@ export async function preflight(host: Host): Promise<void> {
       `filecoin-pin is not logged in. Run \`filecoin-pin login --scopes createDataSet,addPieces,encrypt${networkFlag}\` in a terminal, then try again.`
     );
   }
-  throw new Error(`filecoin-pin could not check your account on ${NETWORK}:\n${tail(result.out)}`);
+  throw new Error(`filecoin-pin could not check your account on ${network}:\n${tail(result.out)}`);
 }
 
 // ponytail: parses the CLI's human-readable summary; switch to JSON output when filecoin-pin has one
@@ -100,8 +101,13 @@ export function parseAddOutput(out: string): Pick<StoredArchive, 'rootCid' | 'pi
 export async function storeArchive(
   host: Host,
   bytes: Uint8Array,
-  { encrypt = true, log }: { encrypt?: boolean; log?: Log } = {}
+  { encrypt = true, log, network = 'mainnet' }: { encrypt?: boolean; log?: Log; network?: Network } = {}
 ): Promise<StoredArchive> {
+  if (network !== 'mainnet' && bytes.length > TEST_MAX_BYTES) {
+    throw new Error(
+      `The archive is ${mib(bytes.length)}. A test archive on ${network} can be at most ${mib(TEST_MAX_BYTES)}. Turn off the test network to archive this channel on mainnet. Nothing was uploaded.`
+    );
+  }
   if (bytes.length > MAX_SAVE_BYTES) {
     throw new Error(
       `The archive is ${mib(bytes.length)}. Buzz lets a plugin save at most 16 MiB, so this version cannot archive this channel. Nothing was uploaded.`
@@ -111,10 +117,10 @@ export async function storeArchive(
   const saved = await host.saveBytes!(bytes, { sha256 });
   try {
     // The archive is a CAR file, which `add` only takes to encrypt; `import` stores it as it is, so its files open on IPFS
-    const args = encrypt ? ['add', saved.path, ...networkArgs, '--encrypt'] : ['import', saved.path, ...networkArgs];
+    const args = encrypt ? ['add', saved.path, ...networkArgs(network), '--encrypt'] : ['import', saved.path, ...networkArgs(network)];
     const { code, out } = await run(host, args, log);
     if (code !== 0) throw new Error(`filecoin-pin could not upload the archive:\n${tail(out)}`);
-    return { ...parseAddOutput(out), sha256, network: NETWORK, encrypted: encrypt };
+    return { ...parseAddOutput(out), sha256, network, encrypted: encrypt };
   } finally {
     // Frees the shared 64 MiB quota; the host may refuse while other reads are active
     await host.deleteManagedFile?.(saved.path).catch(() => {});
@@ -136,10 +142,12 @@ export async function restoreArchive(
   receipt: Pick<StoredArchive, 'rootCid' | 'sha256' | 'network'> & { encrypted?: boolean },
   log?: Log
 ): Promise<{ bytes: Uint8Array; name: string; matched: 'SHA-256' | 'Root CID' }> {
-  if (receipt.network !== NETWORK) {
-    throw new Error(`This receipt is for ${receipt.network}, and this build of Filecoin Vault only reads ${NETWORK}.`);
+  // The receipt says where the archive is, whatever the test switch is set to
+  const { network } = receipt;
+  if (network !== 'mainnet' && network !== 'calibration') {
+    throw new Error(`This receipt is for ${network}, and Filecoin Vault only reads mainnet and calibration.`);
   }
-  const { code, out } = await run(host, ['get', receipt.rootCid, '.', ...networkArgs], log, RESTORE_DIR);
+  const { code, out } = await run(host, ['get', receipt.rootCid, '.', ...networkArgs(network)], log, RESTORE_DIR);
   const name = /^Saved to (.+)$/m.exec(out)?.[1];
   if (code !== 0 || !name) throw new Error(`filecoin-pin could not fetch the archive:\n${tail(out)}`);
   if (receipt.encrypted === false) {
