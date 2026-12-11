@@ -6,8 +6,10 @@ export type Network = 'mainnet' | 'calibration';
 
 // Buzz saves at most 16 MiB per managed file
 export const MAX_SAVE_BYTES = 16 * 1024 * 1024;
-// Test archives are for trying the plugin out, not for parking data on testnet providers
-export const TEST_MAX_BYTES = 1024 * 1024;
+// Shown after a test archive, so the person knows what the same archive costs for real.
+// ponytail: prices copied from FWSS 1.7.0 mainnet on 2026-12-11 (two copies, add-pieces fees); read them from filecoin-pin if they start to drift
+export const MAINNET_COST_NOTE =
+  'On mainnet this archive would cost about 0.022 USDFC in upload fees, plus storage at mainnet rates (2.5 USDFC per TiB a month, and 0.12 USDFC a month per data set).';
 export const RESTORE_DIR = '~/filecoin-vault-restores';
 
 export interface StoredArchive {
@@ -103,11 +105,6 @@ export async function storeArchive(
   bytes: Uint8Array,
   { encrypt = true, log, network = 'mainnet' }: { encrypt?: boolean; log?: Log; network?: Network } = {}
 ): Promise<StoredArchive> {
-  if (network !== 'mainnet' && bytes.length > TEST_MAX_BYTES) {
-    throw new Error(
-      `The archive is ${mib(bytes.length)}. A test archive on ${network} can be at most ${mib(TEST_MAX_BYTES)}. Turn off the test network to archive this channel on mainnet. Nothing was uploaded.`
-    );
-  }
   if (bytes.length > MAX_SAVE_BYTES) {
     throw new Error(
       `The archive is ${mib(bytes.length)}. Buzz lets a plugin save at most 16 MiB, so this version cannot archive this channel. Nothing was uploaded.`

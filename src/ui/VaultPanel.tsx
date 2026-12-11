@@ -1,6 +1,6 @@
 import type { ChannelLauncherProps, ChannelPanelContext, Context } from '@buzz/author';
 import { archiveChannel, type ArchiveSession } from '../archive.js';
-import { RESTORE_DIR, TEST_MAX_BYTES, mib, preflight, restoreArchive } from '../pin.js';
+import { MAINNET_COST_NOTE, RESTORE_DIR, preflight, restoreArchive } from '../pin.js';
 import { formatReceiptMessage, parseReceiptMessage, postReceipt } from '../receipt.js';
 
 export interface VaultPanelProps {
@@ -64,6 +64,7 @@ export function createVaultPanelComponent(ctx: Context) {
       } catch (error) {
         log(`\nARCHIVED, but the receipt could not be posted (${error instanceof Error ? error.message : String(error)}). Copy it from the box below and keep it: Restore needs it.\n`);
       }
+      if (network !== 'mainnet') log(`\n${MAINNET_COST_NOTE}\n`);
     });
 
     const restore = guard(async () => {
@@ -77,8 +78,11 @@ export function createVaultPanelComponent(ctx: Context) {
       <section style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)', padding: 'var(--space-panel-inset)' }}>
         {test && (
           <p role="alert">
-            <strong>TEST MODE.</strong> Archives go to the Calibration test network, are limited to {mib(TEST_MAX_BYTES)} and
-            are not permanent storage. This turns off when Buzz restarts.
+            <strong>TEST MODE.</strong> Archives go to the Calibration test network and are not permanent storage. Use
+            mainnet for anything you want to keep. This turns off when Buzz restarts.{' '}
+            <button type="button" disabled={busy} onClick={() => setTest((testNetwork = false))}>
+              Switch to mainnet
+            </button>
           </p>
         )}
         <p>
