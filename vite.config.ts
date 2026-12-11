@@ -1,15 +1,11 @@
 import { defineConfig } from 'vite';
 import manifest from './manifest.json';
 
-// Only `vite build --mode development` can reach the testnet; every other build stores on mainnet
-export default defineConfig(({ mode }) => {
-  const dev = mode === 'development';
+export default defineConfig(() => {
   return {
     publicDir: false,
     oxc: { jsx: { runtime: 'classic' } },
-    define: { __VAULT_NETWORK__: JSON.stringify(dev ? 'calibration' : 'mainnet') },
     build: {
-      outDir: dev ? 'dist-dev' : 'dist',
       lib: { entry: 'src/index.tsx', formats: ['es'], fileName: () => 'plugin.js' },
       rolldownOptions: { output: { codeSplitting: false } },
     },
@@ -28,9 +24,7 @@ export default defineConfig(({ mode }) => {
           throw new Error('Page API v1 requires one self-contained JS module, without separate assets');
         }
         if (!page.exports.includes('apply')) throw new Error('Export apply(ctx)');
-        if (!dev && /calibration/i.test(page.code)) throw new Error('A mainnet build must not mention the testnet');
-        const name = dev ? `${manifest.name} (calibration dev build)` : manifest.name;
-        this.emitFile({ type: 'asset', fileName: 'manifest.json', source: JSON.stringify({ ...manifest, name }, null, 2) });
+        this.emitFile({ type: 'asset', fileName: 'manifest.json', source: JSON.stringify(manifest, null, 2) });
       },
     }],
   };

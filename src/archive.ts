@@ -1,6 +1,6 @@
 import type { Host } from '@buzz/author';
 import { collectAttachments, exportChannel, fetchChannelEvents, type AttachmentBlob, type CoverageManifest, type SessionReader } from './export.js';
-import { MAX_SAVE_BYTES, mib, preflight, sha256Hex, storeArchive, type Log, type StoredArchive } from './pin.js';
+import { MAX_SAVE_BYTES, mib, preflight, sha256Hex, storeArchive, type Log, type Network, type StoredArchive } from './pin.js';
 
 export interface ArchiveSession extends SessionReader {
   media(url: string, size?: 'small', channel?: string | null): string | undefined;
@@ -11,6 +11,7 @@ export interface ArchiveChannelOptions {
   session: ArchiveSession;
   channelId: string;
   encrypt?: boolean;
+  network?: Network;
   log?: Log;
   fetchBytes?: (url: string) => Promise<Uint8Array>;
 }
@@ -24,7 +25,7 @@ async function fetchMedia(url: string): Promise<Uint8Array> {
 // Exports the channel into one archive file and stores it; throws before uploading if anything is missing or too big
 export async function archiveChannel(options: ArchiveChannelOptions): Promise<{ stored: StoredArchive; coverage: CoverageManifest }> {
   const { host, session, channelId, log, fetchBytes = fetchMedia } = options;
-  await preflight(host);
+  await preflight(host, options.network);
 
   log?.('Reading channel messages...\n');
   const events = await fetchChannelEvents(session, channelId);
@@ -61,5 +62,5 @@ export async function archiveChannel(options: ArchiveChannelOptions): Promise<{ 
 
   const { carBytes, coverage } = await exportChannel({ channelId, events, attachments });
   log?.(`Archive is ${mib(carBytes.length)}: ${coverage.eventCount} messages, ${coverage.attachmentCount} attachments.\n\n`);
-  return { stored: await storeArchive(host, carBytes, { encrypt: options.encrypt, log }), coverage };
+  return { stored: await storeArchive(host, carBytes, { encrypt: options.encrypt, network: options.network, log }), coverage };
 }

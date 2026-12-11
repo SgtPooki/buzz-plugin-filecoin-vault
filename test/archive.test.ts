@@ -17,7 +17,7 @@ async function fakes(options: { imageSize?: number; loggedIn?: boolean } = {}) {
   const host = {
     spawn: vi.fn(async (_id: string, o: any) => {
       const add = o.args[0] === 'add';
-      o.onStdout?.(add ? ADD_OUTPUT : 'Status check complete');
+      o.onStdout?.(add ? ADD_OUTPUT : o.args[0] === '--version' ? '3.0.0' : 'Status check complete');
       return { end: async () => {}, exited: Promise.resolve(add || options.loggedIn !== false ? 0 : 1) };
     }),
     saveBytes: vi.fn(async (bytes: Uint8Array, input: { sha256: string }) => {

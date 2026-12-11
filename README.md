@@ -15,25 +15,21 @@ The plugin that builds from this branch is **Filecoin Vault**. It keeps no keys 
 3. It posts a receipt in the channel: root CID, piece CID, data set IDs, providers and the archive's SHA-256.
 4. To restore, paste a receipt into the panel and press **Restore**. It runs `filecoin-pin get` and saves the result under `~/filecoin-vault-restores`: the decrypted archive, checked against the receipt's SHA-256, or a public archive's files, checked against the receipt's root CID.
 
-Requirements: Buzz 1.0 or later, and `filecoin-pin` 2.4 or later on your PATH, logged in with `filecoin-pin login --scopes createDataSet,addPieces,encrypt`.
+Requirements: Buzz 1.0 or later, and `filecoin-pin` 3.0 or later on your PATH, logged in with `filecoin-pin login --scopes createDataSet,addPieces,encrypt`.
 
 Limits: Buzz lets a plugin save at most 16 MiB per file, so a channel whose archive or any one attachment is larger cannot be archived yet. The plugin stops and says so before uploading. It also stops if an attachment cannot be read, instead of leaving it out.
 
-| Build | Command | Output | Stores on |
-| --- | --- | --- | --- |
-| Release | `pnpm build` | `dist/` | Filecoin mainnet only |
-| Development | `pnpm build:dev` | `dist-dev/` | Calibration testnet only |
+`pnpm build` writes the plugin to `dist/`. To load it, open Buzz **Settings → Plugins → Manage plugins → Load from folder** and choose `dist`.
 
-The network is fixed when the plugin is built; nothing in the plugin can change it afterwards. To load a build, open Buzz **Settings → Plugins → Manage plugins → Load from folder** and choose `dist` or `dist-dev`.
+The plugin stores on Filecoin mainnet. To try it without paying, open **Advanced** in the panel and turn on **Use Calibration test network**. While it is on, the panel shows a test banner, every receipt says it is a test archive and not permanent storage, and an archive can be at most 1 MiB. The switch is saved nowhere: it is off again when Buzz restarts. Your `filecoin-pin` login must be for the network in use. Restore reads the network from the receipt.
 
-`node tools/calibration-run.mjs <scratch-dir>` drives the development build outside Buzz, with a fake host and channel and the real `filecoin-pin`, through one Archive and Restore on Calibration.
+`node tools/calibration-run.mjs <scratch-dir>` drives the build outside Buzz, with a fake host and channel and the real `filecoin-pin`, through one Archive and Restore on Calibration.
 
 ### Not in this version
 
 - **A separate login for the plugin.** It uses your normal `filecoin-pin` login. A narrower session for the plugin is a small later change with `filecoin-pin --credentials-file`.
 - **Archives or attachments over 16 MiB.** That is Buzz's per-file cap for plugins; lifting it needs a host change.
 - **Batching many archives into one transaction, or "save now" for everything pending.** `filecoin-pin add` commits one piece per run; the backup command batches but cannot read a local folder yet.
-- **Calibration in installed builds.** Release builds are mainnet only, so nobody gets "permanent storage" on a testnet.
 - **Archiving around an unreadable attachment.** The archive is all or nothing, so a receipt never covers less than it says.
 - **A cost preview before Archive.** `filecoin-pin` checks the account can pay and stops with a funding link if not.
 - **Choosing a receipt from the channel.** Restore takes pasted receipt text.
