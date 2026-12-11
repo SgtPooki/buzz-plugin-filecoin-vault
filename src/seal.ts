@@ -4,7 +4,7 @@ import { loadSession } from './connect.js';
 import { uploadArchiveWithSynapse, type RealUploadResult } from './upload.js';
 import { verifyAll } from './verify.js';
 
-export const VIEWER_URL = 'https://sgtpooki.github.io/buzz-vault/viewer.html';
+export const VIEWER_URL = 'https://sgtpooki.github.io/buzz-plugin-filecoin-vault/viewer.html';
 export const SEALS_KEY = 'buzz-vault:seals:v1';
 const HEX64 = /^[0-9a-f]{64}$/;
 const LIVE_BUFFER = 2000;

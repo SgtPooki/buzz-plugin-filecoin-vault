@@ -89,7 +89,7 @@ The seal records what the agent said, not what it did. It omits tool calls, file
 ### Reading a seal
 
 - **`vault_turn_get` agent tool:** takes a piece CID (and an optional URL when the seal is not in this device's index), fetches the piece, checks that `Piece.calculate` over the bytes matches the CID, verifies every signature, and returns the transcript.
-- **Web viewer:** "Open result" links to `https://sgtpooki.github.io/buzz-vault/viewer.html?piece=<piece CID>&src=<provider URL>`. The page fetches the CAR, unpacks it, and verifies every id and signature in the browser. It is built from `src/viewer.ts` by `pnpm build:viewer` into `docs/viewer.js`, with no CDN imports (an earlier esm.sh version never finished loading in Chrome). It does not recompute the piece CID ([#8](https://github.com/SgtPooki/buzz-vault/issues/8)).
+- **Web viewer:** "Open result" links to `https://sgtpooki.github.io/buzz-plugin-filecoin-vault/viewer.html?piece=<piece CID>&src=<provider URL>`. The page fetches the CAR, unpacks it, and verifies every id and signature in the browser. It is built from `src/viewer.ts` by `pnpm build:viewer` into `docs/viewer.js`, with no CDN imports (an earlier esm.sh version never finished loading in Chrome). It does not recompute the piece CID ([#8](https://github.com/SgtPooki/buzz-plugin-filecoin-vault/issues/8)).
 
 ---
 
@@ -121,7 +121,7 @@ flowchart TD
 ## Project Structure
 
 ```text
-buzz-vault/
+buzz-plugin-filecoin-vault/
 ├── manifest.json            # Buzz plugin manifest declaring host capabilities (incl. dynamicUploads)
 ├── src/
 │   ├── index.tsx            # Plugin entry point (settings card, panel, agent tools, turn seal watcher)
@@ -244,14 +244,14 @@ Runs the 58-test vitest suite covering:
 
 ## Known Limits
 
-- [#4](https://github.com/SgtPooki/buzz-vault/issues/4) No feedback while a turn is being sealed.
-- [#5](https://github.com/SgtPooki/buzz-vault/issues/5) Turns of remote agents are never sealed; only local agent turns are.
-- [#6](https://github.com/SgtPooki/buzz-vault/issues/6) The seal omits what the agent did, only what it said.
-- [#7](https://github.com/SgtPooki/buzz-vault/issues/7) The seal receipt is a plain chat message.
-- [#8](https://github.com/SgtPooki/buzz-vault/issues/8) The web viewer does not verify the piece CID.
-- [#9](https://github.com/SgtPooki/buzz-vault/issues/9) Channel attachments are not archived, only referenced.
-- [#10](https://github.com/SgtPooki/buzz-vault/issues/10) Attachments are not kept reachable when the media host fails.
-- [#11](https://github.com/SgtPooki/buzz-vault/issues/11) An agent's memory is not backed up or restorable across machines.
+- [#4](https://github.com/SgtPooki/buzz-plugin-filecoin-vault/issues/4) No feedback while a turn is being sealed.
+- [#5](https://github.com/SgtPooki/buzz-plugin-filecoin-vault/issues/5) Turns of remote agents are never sealed; only local agent turns are.
+- [#6](https://github.com/SgtPooki/buzz-plugin-filecoin-vault/issues/6) The seal omits what the agent did, only what it said.
+- [#7](https://github.com/SgtPooki/buzz-plugin-filecoin-vault/issues/7) The seal receipt is a plain chat message.
+- [#8](https://github.com/SgtPooki/buzz-plugin-filecoin-vault/issues/8) The web viewer does not verify the piece CID.
+- [#9](https://github.com/SgtPooki/buzz-plugin-filecoin-vault/issues/9) Channel attachments are not archived, only referenced.
+- [#10](https://github.com/SgtPooki/buzz-plugin-filecoin-vault/issues/10) Attachments are not kept reachable when the media host fails.
+- [#11](https://github.com/SgtPooki/buzz-plugin-filecoin-vault/issues/11) An agent's memory is not backed up or restorable across machines.
 
 ---
 
