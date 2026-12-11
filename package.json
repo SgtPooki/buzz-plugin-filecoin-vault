@@ -14,6 +14,7 @@
   "private": true,
   "scripts": {
     "build": "tsc && vite build",
+    "build:dev": "tsc && vite build --mode development",
     "test": "vitest run",
     "build:viewer": "vite build -c vite.viewer.config.ts"
   },

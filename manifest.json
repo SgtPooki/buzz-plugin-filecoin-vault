@@ -1,10 +1,9 @@
 {
-  "id": "sgtpooki.buzz-vault",
-  "name": "Buzz Vault",
+  "id": "sgtpooki.filecoin-vault",
+  "name": "Filecoin Vault",
   "apiVersion": 1,
-  "description": "Encrypted off-site channel archiving to Filecoin Onchain Cloud",
+  "description": "Archive a channel, encrypted, to Filecoin with your own filecoin-pin login, and restore it from its receipt.",
   "host": {
-    "dynamicUploads": true,
     "managedFiles": true,
     "files": true,
     "processes": [

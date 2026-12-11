@@ -1,0 +1,5 @@
+Filecoin Pin Get
+
+✓ Verified every block from https://calib.ezpdpz.net; decrypted 1 file
+
+Saved to sample.car

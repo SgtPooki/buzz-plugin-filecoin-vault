@@ -1,0 +1,150 @@
+import type { Host } from '@buzz/author';
+import { buildCar, type CoverageManifest } from './export.js';
+
+// Set at build time: mainnet, or calibration in a development build
+declare const __VAULT_NETWORK__: string;
+export const NETWORK = __VAULT_NETWORK__;
+
+// Buzz saves at most 16 MiB per managed file
+export const MAX_SAVE_BYTES = 16 * 1024 * 1024;
+export const RESTORE_DIR = '~/filecoin-vault-restores';
+
+export interface StoredArchive {
+  rootCid: string;
+  pieceCid: string;
+  providers: string[];
+  dataSetIds: string[];
+  sha256: string;
+  network: string;
+  encrypted: boolean;
+}
+
+export type Log = (text: string) => void;
+
+export const mib = (bytes: number) => `${(bytes / 1024 / 1024).toFixed(1)} MiB`;
+
+export async function sha256Hex(bytes: Uint8Array): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', bytes as BufferSource);
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+const networkArgs = ['--network', NETWORK, '--no-update-check'];
+const networkFlag = NETWORK === 'mainnet' ? '' : ` --network ${NETWORK}`;
+const tail = (out: string) => out.trim().split('\n').slice(-6).join('\n');
+
+async function run(host: Host, args: string[], log?: Log, cwd?: string): Promise<{ code: number | null; out: string }> {
+  let out = '';
+  const on = (data: string) => {
+    const text = data.replace(/\x1b\[[0-9;]*m/g, '');
+    out += text;
+    log?.(text);
+  };
+  const child = await host.spawn!('pin', { args, env: { NO_COLOR: '1' }, onStdout: on, onStderr: on, ...(cwd ? { cwd } : {}) });
+  await child.end();
+  return { code: await child.exited, out };
+}
+
+// Fails with the fix when filecoin-pin is missing or not logged in
+export async function preflight(host: Host): Promise<void> {
+  if (!host?.spawn || !host.saveBytes) {
+    throw new Error('This Buzz does not offer saved files or processes to plugins. Update Buzz to 1.0 or later.');
+  }
+  let result: { code: number | null; out: string };
+  try {
+    result = await run(host, ['balance', ...networkArgs]);
+  } catch (error) {
+    throw new Error(
+      `Could not start filecoin-pin (${error instanceof Error ? error.message : String(error)}). Install it with \`npm install -g filecoin-pin\`, then restart Buzz.`,
+      { cause: error }
+    );
+  }
+  // filecoin-pin compares the saved login's network with --network and prints this warning itself
+  const saved = /The saved login is for (\w+), but this command runs on/.exec(result.out)?.[1];
+  if (saved) {
+    throw new Error(
+      `Your filecoin-pin login is for ${saved}, but this build of Filecoin Vault stores on ${NETWORK}. Run \`filecoin-pin login --fresh --network ${NETWORK} --scopes createDataSet,addPieces,encrypt\` in a terminal (it replaces the ${saved} login), then try again.`
+    );
+  }
+  if (result.code === 0) return;
+  if (/No credentials found/.test(result.out)) {
+    throw new Error(
+      `filecoin-pin is not logged in. Run \`filecoin-pin login --scopes createDataSet,addPieces,encrypt${networkFlag}\` in a terminal, then try again.`
+    );
+  }
+  throw new Error(`filecoin-pin could not check your account on ${NETWORK}:\n${tail(result.out)}`);
+}
+
+// ponytail: parses the CLI's human-readable summary; switch to JSON output when filecoin-pin has one
+export function parseAddOutput(out: string): Pick<StoredArchive, 'rootCid' | 'pieceCid' | 'providers' | 'dataSetIds'> {
+  const summary = out.slice(Math.max(out.lastIndexOf('Add Complete'), out.lastIndexOf('Import Complete')));
+  const rootCid = /Root CID:\s*(\S+)/.exec(summary)?.[1];
+  const pieceCid = /Piece CID:\s*(\S+)/.exec(summary)?.[1];
+  if (!rootCid || !pieceCid) throw new Error('filecoin-pin did not report a finished upload');
+  return {
+    rootCid,
+    pieceCid,
+    providers: [...summary.matchAll(/\] Provider (\d+)/g)].map((m) => m[1]),
+    dataSetIds: [...summary.matchAll(/Data Set ID:\s*(\d+)/g)].map((m) => m[1]),
+  };
+}
+
+// Hands the archive to filecoin-pin, which uploads it under the person's own login, encrypted unless told otherwise
+export async function storeArchive(
+  host: Host,
+  bytes: Uint8Array,
+  { encrypt = true, log }: { encrypt?: boolean; log?: Log } = {}
+): Promise<StoredArchive> {
+  if (bytes.length > MAX_SAVE_BYTES) {
+    throw new Error(
+      `The archive is ${mib(bytes.length)}. Buzz lets a plugin save at most 16 MiB, so this version cannot archive this channel. Nothing was uploaded.`
+    );
+  }
+  const sha256 = await sha256Hex(bytes);
+  const saved = await host.saveBytes!(bytes, { sha256 });
+  try {
+    // The archive is a CAR file, which `add` only takes to encrypt; `import` stores it as it is, so its files open on IPFS
+    const args = encrypt ? ['add', saved.path, ...networkArgs, '--encrypt'] : ['import', saved.path, ...networkArgs];
+    const { code, out } = await run(host, args, log);
+    if (code !== 0) throw new Error(`filecoin-pin could not upload the archive:\n${tail(out)}`);
+    return { ...parseAddOutput(out), sha256, network: NETWORK, encrypted: encrypt };
+  } finally {
+    // Frees the shared 64 MiB quota; the host may refuse while other reads are active
+    await host.deleteManagedFile?.(saved.path).catch(() => {});
+  }
+}
+
+// A public archive comes back as its files. Packing them again gives the same Root CID, but not the same
+// archive file: the order of its blocks varies, so the receipt's SHA-256 cannot be checked from the files.
+async function repack(read: (path: string) => Promise<Uint8Array>): Promise<{ carBytes: Uint8Array; rootCid: string }> {
+  const manifest: CoverageManifest = JSON.parse(new TextDecoder().decode(await read('manifest.json')));
+  const paths = ['events.ndjson', 'manifest.json', ...manifest.attachments.map((a) => `attachments/${a.sha256}`)];
+  const files = await Promise.all(paths.map(async (path) => ({ path, content: await read(path) })));
+  return buildCar(files);
+}
+
+// Fetches an archive, decrypting it if needed, and proves it matches its receipt
+export async function restoreArchive(
+  host: Host,
+  receipt: Pick<StoredArchive, 'rootCid' | 'sha256' | 'network'> & { encrypted?: boolean },
+  log?: Log
+): Promise<{ bytes: Uint8Array; name: string; matched: 'SHA-256' | 'Root CID' }> {
+  if (receipt.network !== NETWORK) {
+    throw new Error(`This receipt is for ${receipt.network}, and this build of Filecoin Vault only reads ${NETWORK}.`);
+  }
+  const { code, out } = await run(host, ['get', receipt.rootCid, '.', ...networkArgs], log, RESTORE_DIR);
+  const name = /^Saved to (.+)$/m.exec(out)?.[1];
+  if (code !== 0 || !name) throw new Error(`filecoin-pin could not fetch the archive:\n${tail(out)}`);
+  if (receipt.encrypted === false) {
+    const { carBytes, rootCid } = await repack((path) => host.readFile!(`${name}/${path}`, { cwd: RESTORE_DIR }));
+    if (rootCid !== receipt.rootCid) {
+      throw new Error(`The restored files do not match their receipt: they pack to Root CID ${rootCid}, expected ${receipt.rootCid}.`);
+    }
+    return { bytes: carBytes, name, matched: 'Root CID' };
+  }
+  const bytes = await host.readFile!(name, { cwd: RESTORE_DIR });
+  const sha256 = await sha256Hex(bytes);
+  if (sha256 !== receipt.sha256) {
+    throw new Error(`The restored archive does not match its receipt: got SHA-256 ${sha256}, expected ${receipt.sha256}.`);
+  }
+  return { bytes, name, matched: 'SHA-256' };
+}
