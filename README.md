@@ -23,7 +23,9 @@ Limits: Buzz lets a plugin save at most 16 MiB per file, so a channel whose arch
 
 The plugin stores on Filecoin mainnet. To try it without paying, open **Advanced** in the panel and turn on **Use Calibration test network**. While it is on, the panel shows a test banner, every receipt says it is a test archive and not permanent storage, and after each test archive the panel says what it would cost on mainnet. The banner cannot be dismissed; its **Switch to mainnet** button turns the test network off. The switch is saved nowhere: it is off again when Buzz restarts. Your `filecoin-pin` login must be for the network in use. Restore reads the network from the receipt.
 
-`node tools/calibration-run.mjs <scratch-dir>` drives the build outside Buzz, with a fake host and channel and the real `filecoin-pin`, through one Archive and Restore on Calibration.
+Restore checks the archive against its receipt, then shows the messages in the panel and says how many carry a valid signature from their author. A Public archive comes back as a folder that holds `transcript.html`, a page you can open in a browser. An encrypted archive comes back as one archive file, so read it in the panel.
+
+`node tools/calibration-run.mjs <scratch-dir>` drives the build outside Buzz, with a fake host and channel and the real `filecoin-pin`, through one Archive and Restore on Calibration. Add `PUBLIC=1` to run the Public path.
 
 ### Not in this version
 

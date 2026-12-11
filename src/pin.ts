@@ -1,5 +1,6 @@
 import type { Host } from '@buzz/author';
 import { buildCar, type CoverageManifest } from './export.js';
+import { openCar } from './read-car.js';
 
 // Mainnet, unless the Advanced test switch in the panel is on
 export type Network = 'mainnet' | 'calibration';
@@ -128,7 +129,7 @@ export async function storeArchive(
 // archive file: the order of its blocks varies, so the receipt's SHA-256 cannot be checked from the files.
 async function repack(read: (path: string) => Promise<Uint8Array>): Promise<{ carBytes: Uint8Array; rootCid: string }> {
   const manifest: CoverageManifest = JSON.parse(new TextDecoder().decode(await read('manifest.json')));
-  const paths = ['events.ndjson', 'manifest.json', ...manifest.attachments.map((a) => `attachments/${a.sha256}`)];
+  const paths = ['events.ndjson', 'manifest.json', ...(manifest.transcript ? [manifest.transcript] : []), ...manifest.attachments.map((a) => `attachments/${a.sha256}`)];
   const files = await Promise.all(paths.map(async (path) => ({ path, content: await read(path) })));
   return buildCar(files);
 }
@@ -138,7 +139,7 @@ export async function restoreArchive(
   host: Host,
   receipt: Pick<StoredArchive, 'rootCid' | 'sha256' | 'network'> & { encrypted?: boolean },
   log?: Log
-): Promise<{ bytes: Uint8Array; name: string; matched: 'SHA-256' | 'Root CID' }> {
+): Promise<{ bytes: Uint8Array; name: string; matched: 'SHA-256' | 'Root CID'; read: (path: string) => Promise<Uint8Array> }> {
   // The receipt says where the archive is, whatever the test switch is set to
   const { network } = receipt;
   if (network !== 'mainnet' && network !== 'calibration') {
@@ -148,16 +149,19 @@ export async function restoreArchive(
   const name = /^Saved to (.+)$/m.exec(out)?.[1];
   if (code !== 0 || !name) throw new Error(`filecoin-pin could not fetch the archive:\n${tail(out)}`);
   if (receipt.encrypted === false) {
-    const { carBytes, rootCid } = await repack((path) => host.readFile!(`${name}/${path}`, { cwd: RESTORE_DIR }));
+    const read = (path: string) => host.readFile!(`${name}/${path}`, { cwd: RESTORE_DIR });
+    const { carBytes, rootCid } = await repack(read);
     if (rootCid !== receipt.rootCid) {
       throw new Error(`The restored files do not match their receipt: they pack to Root CID ${rootCid}, expected ${receipt.rootCid}.`);
     }
-    return { bytes: carBytes, name, matched: 'Root CID' };
+    return { bytes: carBytes, name, matched: 'Root CID', read };
   }
   const bytes = await host.readFile!(name, { cwd: RESTORE_DIR });
   const sha256 = await sha256Hex(bytes);
   if (sha256 !== receipt.sha256) {
     throw new Error(`The restored archive does not match its receipt: got SHA-256 ${sha256}, expected ${receipt.sha256}.`);
   }
-  return { bytes, name, matched: 'SHA-256' };
+  // Opened on first read, so a file that is not an archive still fails on the checksum above, not here
+  let car: ReturnType<typeof openCar> | undefined;
+  return { bytes, name, matched: 'SHA-256', read: async (path) => (await (car ??= openCar(bytes)))(path) };
 }

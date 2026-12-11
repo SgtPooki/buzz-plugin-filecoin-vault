@@ -1,6 +1,7 @@
 import { unixfs } from '@helia/unixfs';
 import { CarWriter } from '@ipld/car';
 import toBuffer from 'it-to-buffer';
+import { renderTranscript } from './transcript.js';
 
 export interface NostrEvent {
   id: string;
@@ -48,6 +49,8 @@ export interface CoverageManifest {
     mimeType?: string;
   }>;
   auditHead?: string | null;
+  // The readable page packed beside the events; absent in archives made before it existed
+  transcript?: string;
 }
 
 export interface SessionPageResult {
@@ -417,10 +420,10 @@ export async function exportChannel(
   }
 
   const collectedAttachments = collectAttachments(events, attachments);
-  const coverage = generateCoverageManifest(channelId, events, collectedAttachments, {
-    auditHead,
-    exportedAt,
-  });
+  const coverage: CoverageManifest = {
+    ...generateCoverageManifest(channelId, events, collectedAttachments, { auditHead, exportedAt }),
+    transcript: 'transcript.html',
+  };
 
   const ndjsonString = serializeEventsToNdjson(events);
   const manifestString = JSON.stringify(coverage, null, 2);
@@ -429,6 +432,7 @@ export async function exportChannel(
   const files: Array<{ path: string; content: Uint8Array }> = [
     { path: 'events.ndjson', content: encoder.encode(ndjsonString) },
     { path: 'manifest.json', content: encoder.encode(manifestString) },
+    { path: 'transcript.html', content: encoder.encode(renderTranscript(events, coverage)) },
   ];
 
   for (const blob of attachments) {
