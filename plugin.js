@@ -10173,7 +10173,7 @@ async function m_(e) {
 	};
 }
 // src/pin.ts
-var h_ = 16777216, g_ = 1048576, __ = "~/filecoin-vault-restores", v_ = (e) => `${(e / 1024 / 1024).toFixed(1)} MiB`;
+var h_ = 16777216, g_ = "On mainnet this archive would cost about 0.022 USDFC in upload fees, plus storage at mainnet rates (2.5 USDFC per TiB a month, and 0.12 USDFC a month per data set).", __ = "~/filecoin-vault-restores", v_ = (e) => `${(e / 1024 / 1024).toFixed(1)} MiB`;
 async function y_(e) {
 	let t = await crypto.subtle.digest("SHA-256", e);
 	return Array.from(new Uint8Array(t), (e) => e.toString(16).padStart(2, "0")).join("");
@@ -10224,7 +10224,6 @@ function w_(e) {
 	};
 }
 async function T_(e, t, { encrypt: n = !0, log: r, network: i = "mainnet" } = {}) {
-	if (i !== "mainnet" && t.length > 1048576) throw Error(`The archive is ${v_(t.length)}. A test archive on ${i} can be at most ${v_(g_)}. Turn off the test network to archive this channel on mainnet. Nothing was uploaded.`);
 	if (t.length > 16777216) throw Error(`The archive is ${v_(t.length)}. Buzz lets a plugin save at most 16 MiB, so this version cannot archive this channel. Nothing was uploaded.`);
 	let a = await y_(t), o = await e.saveBytes(t, { sha256: a });
 	try {
@@ -10417,6 +10416,7 @@ function I_(e) {
 			} catch (e) {
 				m(`\nARCHIVED, but the receipt could not be posted (${e instanceof Error ? e.message : String(e)}). Copy it from the box below and keep it: Restore needs it.\n`);
 			}
+			p !== "mainnet" && m(`\n${g_}\n`);
 		}), ee = h(async () => {
 			let t = M_(s);
 			await C_(e.host, t.network === "calibration" ? "calibration" : "mainnet");
@@ -10428,7 +10428,11 @@ function I_(e) {
 			flexDirection: "column",
 			gap: "var(--space-2)",
 			padding: "var(--space-panel-inset)"
-		} }, d && /* @__PURE__ */ t.createElement("p", { role: "alert" }, /* @__PURE__ */ t.createElement("strong", null, "TEST MODE."), " Archives go to the Calibration test network, are limited to ", v_(1048576), " and are not permanent storage. This turns off when Buzz restarts."), /* @__PURE__ */ t.createElement("p", null, "Saves this channel's messages and attachments as one archive on Filecoin ", p, ", paid for by your own filecoin-pin login, and posts a receipt here."), /* @__PURE__ */ t.createElement("label", null, /* @__PURE__ */ t.createElement("input", {
+		} }, d && /* @__PURE__ */ t.createElement("p", { role: "alert" }, /* @__PURE__ */ t.createElement("strong", null, "TEST MODE."), " Archives go to the Calibration test network and are not permanent storage. Use mainnet for anything you want to keep. This turns off when Buzz restarts.", " ", /* @__PURE__ */ t.createElement("button", {
+			type: "button",
+			disabled: r,
+			onClick: () => f(F_ = !1)
+		}, "Switch to mainnet")), /* @__PURE__ */ t.createElement("p", null, "Saves this channel's messages and attachments as one archive on Filecoin ", p, ", paid for by your own filecoin-pin login, and posts a receipt here."), /* @__PURE__ */ t.createElement("label", null, /* @__PURE__ */ t.createElement("input", {
 			type: "radio",
 			name: "vault-access",
 			checked: l,
